@@ -1,0 +1,81 @@
+import { describe, expect, test } from "bun:test";
+import { parseMessage } from "./protocol";
+
+describe("parseMessage", () => {
+  test("accepts a join and trims the name", () => {
+    expect(parseMessage({ type: "join", name: "  GhostRider  " })).toEqual({
+      type: "join",
+      name: "GhostRider",
+    });
+  });
+
+  test("bounds names to the UI maxlength", () => {
+    const long = "x".repeat(100);
+    const msg = parseMessage({ type: "join", name: long });
+    expect(msg).toEqual({ type: "join", name: "x".repeat(24) });
+  });
+
+  test("drops joins with empty or non-string names", () => {
+    expect(parseMessage({ type: "join", name: "   " })).toBeNull();
+    expect(parseMessage({ type: "join", name: 42 })).toBeNull();
+    expect(parseMessage({ type: "join" })).toBeNull();
+  });
+
+  test("keeps valid members of a welcome and filters the rest", () => {
+    const msg = parseMessage({
+      type: "welcome",
+      members: [
+        { id: "peer-a", name: "Ada", muted: false },
+        { id: "peer-b", name: "", muted: false }, // empty name → dropped
+        { id: 7, name: "Bad", muted: false }, // non-string id → dropped
+        { id: "peer-c", name: "Cy", muted: "yes" }, // bad muted → dropped
+      ],
+    });
+    expect(msg).toEqual({
+      type: "welcome",
+      members: [{ id: "peer-a", name: "Ada", muted: false }],
+    });
+  });
+
+  test("rejects a welcome whose members field is not an array", () => {
+    expect(parseMessage({ type: "welcome", members: "nope" })).toBeNull();
+  });
+
+  test("rejects a joined message with a malformed member", () => {
+    expect(parseMessage({ type: "joined", member: { id: "a" } })).toBeNull();
+    expect(
+      parseMessage({ type: "joined", member: { id: "a", name: "Ada", muted: true } }),
+    ).toEqual({
+      type: "joined",
+      member: { id: "a", name: "Ada", muted: true },
+    });
+  });
+
+  test("validates mute fields and whitelists keys", () => {
+    expect(parseMessage({ type: "mute", id: "a", muted: true, extra: 1 })).toEqual({
+      type: "mute",
+      id: "a",
+      muted: true,
+    });
+    expect(parseMessage({ type: "mute", id: "a" })).toBeNull();
+    expect(parseMessage({ type: "mute", id: 1, muted: true })).toBeNull();
+  });
+
+  test("validates hello", () => {
+    expect(parseMessage({ type: "hello", id: "a", name: " Ada " })).toEqual({
+      type: "hello",
+      id: "a",
+      name: "Ada",
+    });
+    expect(parseMessage({ type: "hello", id: "a", name: "" })).toBeNull();
+    expect(parseMessage({ type: "hello", id: "a" })).toBeNull();
+  });
+
+  test("rejects unknown types and non-objects", () => {
+    expect(parseMessage({ type: "left" })).toBeNull();
+    expect(parseMessage("join")).toBeNull();
+    expect(parseMessage(null)).toBeNull();
+    expect(parseMessage(undefined)).toBeNull();
+    expect(parseMessage([1, 2])).toBeNull();
+  });
+});
