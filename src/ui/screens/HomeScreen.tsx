@@ -29,6 +29,15 @@ export function HomeScreen() {
     void joinChannel(code, name);
   };
 
+  // Enter in either field submits: join when a code is in play (invite link or
+  // typed by hand), otherwise create a fresh channel.
+  const onSubmit = (e: Event) => {
+    e.preventDefault();
+    if (!nameOk) return;
+    if (invited || code.trim().length > 0) onJoin();
+    else onCreate();
+  };
+
   const startOver = () => {
     prefillCode.value = "";
     setCode("");
@@ -50,7 +59,10 @@ export function HomeScreen() {
           </div>
         </div>
 
-        <div class="space-y-4 rounded-3xl border border-line bg-panel p-5 shadow-2xl">
+        <form
+          class="space-y-4 rounded-3xl border border-line bg-panel p-5 shadow-2xl"
+          onSubmit={onSubmit}
+        >
           <NamePrompt
             value={name}
             onInput={(v) => {
@@ -114,7 +126,10 @@ export function HomeScreen() {
               </button>
             </>
           )}
-        </div>
+
+          {/* Enables implicit submission from either input (Enter). */}
+          <button type="submit" class="hidden" tabindex={-1} aria-hidden="true" />
+        </form>
 
         {invited && (
           <button
