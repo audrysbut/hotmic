@@ -1,13 +1,32 @@
+import { useEffect, useState } from "preact/hooks";
 import { unlockAudio } from "../../audio/playback";
 import { audioBlocked } from "../../state/store";
 import { MicIcon } from "./icons";
 
 /**
- * iOS/autoplay guard: if a remote <audio> element refuses to play without a
- * gesture, this overlay appears once and resumes playback on tap.
+ * iOS/autoplay guard.
+ *
+ * Shown only while some remote element's playback is genuinely refused by the
+ * browser (see isPlaybackRefusal in playback.ts) and gone the moment sound
+ * starts — any tap anywhere unlocks via initAutoUnlock, this button is the
+ * explicit/keyboard path. After unblocking it lingers briefly so the
+ * unlocking tap can't fall through to the controls underneath.
  */
 export function AudioUnlockOverlay() {
-  if (!audioBlocked.value) return null;
+  const blocked = audioBlocked.value;
+  const [linger, setLinger] = useState(false);
+
+  useEffect(() => {
+    if (blocked) {
+      setLinger(true);
+      return;
+    }
+    const t = window.setTimeout(() => setLinger(false), 400);
+    return () => window.clearTimeout(t);
+  }, [blocked]);
+
+  if (!blocked && !linger) return null;
+
   return (
     <button
       type="button"

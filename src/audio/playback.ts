@@ -12,6 +12,30 @@ import { outputSupported } from "./devices";
  */
 const elements = new Map<string, HTMLAudioElement>();
 
+/** Remote elements whose playback is currently refused by the autoplay policy. */
+const blocked = new Set<string>();
+
+/**
+ * True only for a refusal that genuinely needs a user gesture (autoplay
+ * policy). Transient rejections — e.g. AbortError when the stream is swapped
+ * mid-play — recover on their own and must never flash the unlock overlay.
+ */
+export function isPlaybackRefusal(err: unknown): boolean {
+  if (!(err instanceof Error)) return false;
+  if (err.name === "NotAllowedError" || err.name === "PermissionDeniedError") {
+    return true;
+  }
+  const msg = err.message.toLowerCase();
+  return msg.includes("autoplay") || msg.includes("didn't interact");
+}
+
+/** Overlay visibility is derived: shown iff at least one element is refused. */
+function setBlocked(id: string, value: boolean): void {
+  if (value) blocked.add(id);
+  else blocked.delete(id);
+  audioBlocked.value = blocked.size > 0;
+}
+
 function elementFor(id: string): HTMLAudioElement {
   let el = elements.get(id);
   if (!el) {
@@ -46,12 +70,11 @@ export function attachRemote(id: string, stream: MediaStream): void {
   el.volume = clampVolume(masterVolume.value * volumeOf(id));
   void el
     .play()
-    .then(() => {
-      audioBlocked.value = false;
-    })
-    .catch(() => {
-      // Autoplay blocked (iOS before a gesture) — offer the unlock overlay.
-      audioBlocked.value = true;
+    .then(() => setBlocked(id, false))
+    .catch((err: unknown) => {
+      if (isPlaybackRefusal(err))
+        setBlocked(id, true); // needs a gesture
+      else logger.warn("remote playback failed (transient)", err);
     });
 }
 
@@ -62,6 +85,7 @@ export function detachRemote(id: string): void {
   el.srcObject = null;
   el.remove();
   elements.delete(id);
+  setBlocked(id, false); // gone element — nothing left to unlock
 }
 
 export function detachAllRemote(): void {
@@ -79,16 +103,39 @@ export function applyAllSinks(): void {
   for (const el of elements.values()) applySink(el);
 }
 
-/** Resume everything after a user gesture (iOS audio unlock). */
+/**
+ * Resume everything after a user gesture (iOS audio unlock).
+ *
+ * Visibility stays honest: an element that is still refused keeps the overlay
+ * up (the next tap retries it); anything that now plays — or is gone — clears
+ * its claim, and the overlay disappears as soon as the last one is free.
+ */
 export async function unlockAudio(): Promise<void> {
-  for (const el of elements.values()) {
+  for (const [id, el] of [...elements]) {
     try {
       await el.play();
-    } catch {
-      /* keep trying on next gesture */
+      setBlocked(id, false);
+    } catch (err) {
+      if (!isPlaybackRefusal(err)) setBlocked(id, false); // transient
     }
   }
-  audioBlocked.value = false;
+}
+
+/**
+ * Any page interaction is a valid unlock gesture: retry refused playback the
+ * moment the user touches anything, so the overlay vanishes as soon as sound
+ * starts — even if the tap was aimed at something else. The overlay's own
+ * button remains as the keyboard-accessible path (Enter/Space fires click,
+ * not pointerdown).
+ */
+export function initAutoUnlock(): void {
+  document.addEventListener(
+    "pointerdown",
+    () => {
+      if (audioBlocked.value) void unlockAudio();
+    },
+    { capture: true, passive: true },
+  );
 }
 
 /** Short chime through the selected output, to verify routing. */

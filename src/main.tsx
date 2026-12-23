@@ -1,6 +1,7 @@
 import { render } from "preact";
 import { App } from "./app";
 import { initDeviceTracking } from "./audio/devices";
+import { initAutoUnlock } from "./audio/playback";
 import { logger } from "./lib/logger";
 import { isValidCode, normalizeCode } from "./net/codes";
 import { pendingRestore, prefillCode, readSession } from "./state/store";
@@ -20,6 +21,7 @@ if (deepLink) {
 pendingRestore.value = readSession();
 
 initDeviceTracking();
+initAutoUnlock();
 
 const root = document.getElementById("app");
 if (root) render(<App />, root);
