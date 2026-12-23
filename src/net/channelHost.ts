@@ -56,7 +56,17 @@ export function setupHost(ctx: SessionContext): void {
 
 function bindHostConnection(ctx: SessionContext, conn: DataConnection): void {
   const id = conn.peer;
+  const existing = ctx.conns.get(id);
   ctx.conns.set(id, conn);
+  if (existing && existing !== conn) {
+    // Superseded connection — close it; its close handler hits the guard in
+    // dropConnection and leaves the roster alone.
+    try {
+      existing.close();
+    } catch {
+      /* ignore */
+    }
+  }
   conn.on("data", (raw) => handleHostData(ctx, conn, raw));
   conn.on("close", () => dropConnection(ctx, conn));
   conn.on("error", (err: unknown) => {
@@ -66,7 +76,10 @@ function bindHostConnection(ctx: SessionContext, conn: DataConnection): void {
 }
 
 function dropConnection(ctx: SessionContext, conn: DataConnection): void {
-  if (ctx.conns.get(conn.peer) === conn) ctx.conns.delete(conn.peer);
+  // A superseded connection (replaced by a newer one to the same peer) must
+  // not evict the participant the replacement still holds.
+  if (ctx.conns.get(conn.peer) !== conn) return;
+  ctx.conns.delete(conn.peer);
   removeParticipant(conn.peer);
 }
 

@@ -99,7 +99,10 @@ function bindMemberConnection(
 }
 
 function dropConnection(ctx: SessionContext, conn: DataConnection): void {
-  if (ctx.conns.get(conn.peer) === conn) ctx.conns.delete(conn.peer);
+  // Superseded connection (replaced by a newer one) — the live one owns the
+  // roster entry now, so ignore this close entirely.
+  if (ctx.conns.get(conn.peer) !== conn) return;
+  ctx.conns.delete(conn.peer);
   if (conn.peer === channelCode.value) {
     // The host dropped (refresh/crash/sleep). Keep it in the roster as
     // offline — the session watchdog re-probes and reconnects when it's back.

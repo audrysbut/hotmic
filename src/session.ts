@@ -93,6 +93,9 @@ export async function createChannel(
     phase.value = "error";
     return;
   }
+  // Claim the stream immediately: every failure path below runs teardown(),
+  // which only stops `localStream` — without this the mic would stay live.
+  localStream = stream;
   startLocalMonitor(stream);
   void refreshDevices();
   warnIfNoAec(stream);
@@ -133,7 +136,6 @@ export async function createChannel(
     return;
   }
 
-  localStream = stream;
   lastAttempt = { mode: "create", code: channelCode.value, name: trimmed };
   isHost.value = true;
   clearSelf();
@@ -168,6 +170,8 @@ export async function joinChannel(rawCode: string, name: string): Promise<void> 
     phase.value = "error";
     return;
   }
+  // Claim the stream immediately (see createChannel) so failure paths stop it.
+  localStream = stream;
   startLocalMonitor(stream);
   void refreshDevices();
   warnIfNoAec(stream);
