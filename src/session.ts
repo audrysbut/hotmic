@@ -24,6 +24,7 @@ import { setupMember, connectToHost } from "./net/channelMember";
 import { type SessionContext } from "./net/protocol";
 import {
   acquireLocalStream,
+  hasEchoCancellation,
   setTrackEnabled,
   stopStream,
 } from "./audio/localStream";
@@ -84,6 +85,7 @@ export async function createChannel(name: string): Promise<void> {
   }
   startLocalMonitor(stream);
   void refreshDevices();
+  warnIfNoAec(stream);
 
   phase.value = "connecting";
   let peer: Peer | null = null;
@@ -140,6 +142,7 @@ export async function joinChannel(rawCode: string, name: string): Promise<void> 
   }
   startLocalMonitor(stream);
   void refreshDevices();
+  warnIfNoAec(stream);
 
   pendingJoin = { code, name: trimmed };
   joinAttempts = 0;
@@ -193,6 +196,7 @@ export async function switchInput(deviceId: string | null): Promise<void> {
   replaceLocalStream(next);
   startLocalMonitor(next);
   stopStream(old);
+  warnIfNoAec(next);
   logger.info("input device switched");
 }
 
@@ -425,6 +429,13 @@ function startLocalMonitor(stream: MediaStream): void {
     },
   );
   localMonitor.start();
+}
+
+/** Surface it when the device can't do AEC — headphones are the workaround. */
+function warnIfNoAec(stream: MediaStream): void {
+  if (!hasEchoCancellation(stream)) {
+    toast("This microphone can't cancel echo — headphones are recommended.");
+  }
 }
 
 function clearJoinTimer(): void {
