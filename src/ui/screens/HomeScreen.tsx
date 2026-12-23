@@ -11,6 +11,8 @@ export function HomeScreen() {
   const [code, setCode] = useState(prefillCode.value);
   const [error, setError] = useState<string | null>(null);
 
+  // Arrived via ?c= invite link → join-only view, no create option.
+  const invited = prefillCode.value.length > 0;
   const nameOk = name.trim().length > 0;
 
   const onCreate = () => {
@@ -27,6 +29,12 @@ export function HomeScreen() {
     void joinChannel(code, name);
   };
 
+  const startOver = () => {
+    prefillCode.value = "";
+    setCode("");
+    setError(null);
+  };
+
   return (
     <div class="flex min-h-dvh flex-col items-center justify-center px-5 py-10">
       <div class="w-full max-w-sm">
@@ -35,7 +43,9 @@ export function HomeScreen() {
           <div>
             <h1 class="text-2xl font-bold tracking-tight">HotMic</h1>
             <p class="text-sm text-slate-400">
-              P2P squad voice — create, share, talk.
+              {invited
+                ? "You've been invited to a voice channel."
+                : "P2P squad voice — create, share, talk."}
             </p>
           </div>
         </div>
@@ -49,39 +59,72 @@ export function HomeScreen() {
             }}
           />
 
-          <button
-            type="button"
-            disabled={!nameOk}
-            onClick={onCreate}
-            class="w-full rounded-xl bg-accent px-4 py-3.5 text-base font-semibold text-surface active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-40"
-          >
-            Create channel
-          </button>
+          {invited ? (
+            <>
+              <ChannelCodeField
+                value={code}
+                onInput={(v) => {
+                  setCode(v);
+                  setError(null);
+                }}
+                error={error}
+              />
+              <button
+                type="button"
+                disabled={!nameOk}
+                onClick={onJoin}
+                class="w-full rounded-xl bg-accent px-4 py-3.5 text-base font-semibold text-surface active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                Join channel
+              </button>
+            </>
+          ) : (
+            <>
+              <button
+                type="button"
+                disabled={!nameOk}
+                onClick={onCreate}
+                class="w-full rounded-xl bg-accent px-4 py-3.5 text-base font-semibold text-surface active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                Create channel
+              </button>
 
-          <div class="flex items-center gap-3 text-[11px] font-medium uppercase tracking-widest text-slate-500">
-            <div class="h-px flex-1 bg-line" />
-            or join
-            <div class="h-px flex-1 bg-line" />
-          </div>
+              <div class="flex items-center gap-3 text-[11px] font-medium uppercase tracking-widest text-slate-500">
+                <div class="h-px flex-1 bg-line" />
+                or join
+                <div class="h-px flex-1 bg-line" />
+              </div>
 
-          <ChannelCodeField
-            value={code}
-            onInput={(v) => {
-              setCode(v);
-              setError(null);
-            }}
-            error={error}
-          />
+              <ChannelCodeField
+                value={code}
+                onInput={(v) => {
+                  setCode(v);
+                  setError(null);
+                }}
+                error={error}
+              />
 
-          <button
-            type="button"
-            disabled={!nameOk}
-            onClick={onJoin}
-            class="w-full rounded-xl border border-accent/60 bg-accent/10 px-4 py-3.5 text-base font-semibold text-accent active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-40"
-          >
-            Join channel
-          </button>
+              <button
+                type="button"
+                disabled={!nameOk}
+                onClick={onJoin}
+                class="w-full rounded-xl border border-accent/60 bg-accent/10 px-4 py-3.5 text-base font-semibold text-accent active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                Join channel
+              </button>
+            </>
+          )}
         </div>
+
+        {invited && (
+          <button
+            type="button"
+            onClick={startOver}
+            class="mx-auto mt-4 block text-xs text-slate-500 underline-offset-2 hover:text-slate-300 hover:underline"
+          >
+            Not your invite? Start over
+          </button>
+        )}
 
         <p class="mt-5 text-center text-xs leading-relaxed text-slate-500">
           Voice flows directly between players — no server stores anything.
