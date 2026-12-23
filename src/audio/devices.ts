@@ -1,9 +1,6 @@
 import {
   inputDevices,
   outputDevices,
-  inputId,
-  outputId,
-  setInputDevice,
   setOutputDevice,
 } from "../state/store";
 
@@ -36,19 +33,6 @@ export function initDeviceTracking(): void {
   });
 }
 
-export function chooseInput(id: string): void {
-  setInputDevice(id);
-}
-
 export function chooseOutput(id: string | null): void {
   setOutputDevice(id);
-}
-
-/** Best-effort default input id when nothing was persisted. */
-export function preferredInputId(): string | null {
-  return inputId.value;
-}
-
-export function preferredOutputId(): string | null {
-  return outputId.value;
 }

@@ -14,10 +14,10 @@ export function getAudioContext(): AudioContext {
 }
 
 export async function resumeAudioContext(): Promise<void> {
-  getAudioContext();
-  if (ctx && ctx.state !== "running") {
+  const audio = getAudioContext();
+  if (audio.state !== "running") {
     try {
-      await ctx.resume();
+      await audio.resume();
     } catch {
       /* needs another gesture */
     }
@@ -45,7 +45,7 @@ export class VoiceActivityMonitor {
   private lastLevelAt = 0;
 
   constructor(
-    private stream: MediaStream,
+    stream: MediaStream,
     private onChange: (speaking: boolean) => void,
     private onLevel?: (level: number) => void,
   ) {

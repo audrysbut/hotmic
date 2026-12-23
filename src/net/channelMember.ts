@@ -1,18 +1,20 @@
 import type { DataConnection } from "peerjs";
 import {
   type SessionContext,
-  isHotmicConnection,
   connectionMetadata,
   parseMessage,
 } from "./protocol";
 import {
+  bindConnection,
+  closeQuietly,
+  handleHello,
+  handleMute,
+  rejectForeign,
+} from "./connection";
+import {
   addParticipant,
-  channelCode,
-  removeParticipant,
-  roster,
   selfId,
   selfName,
-  setParticipantMuted,
   setParticipantOnline,
 } from "../state/store";
 import { syncCall } from "../audio/callManager";
@@ -26,17 +28,20 @@ import { logger } from "../lib/logger";
  */
 export function setupMember(ctx: SessionContext): void {
   ctx.peer.on("connection", (conn) => {
-    if (!isHotmicConnection(conn)) {
-      logger.warn("rejected non-hotmic connection from", conn.peer);
-      try {
-        conn.close();
-      } catch {
-        /* ignore */
-      }
-      return;
-    }
+    if (rejectForeign(conn)) return;
     bindMemberConnection(ctx, conn);
   });
+}
+
+function bindMemberConnection(ctx: SessionContext, conn: DataConnection): void {
+  const existing = ctx.conns.get(conn.peer);
+  if (existing && existing !== conn && existing.open) {
+    // Duplicate path to the same peer — keep the established one.
+    closeQuietly(conn);
+    return;
+  }
+  // A stale half-open attempt is replaced (and closed) by bindConnection.
+  bindConnection(ctx, conn, handleMemberData);
 }
 
 /** Join a channel hosted at `code`, announcing `name`. */
@@ -65,54 +70,6 @@ export function connectToHost(
   return conn;
 }
 
-function bindMemberConnection(
-  ctx: SessionContext,
-  conn: DataConnection,
-): void {
-  const id = conn.peer;
-  const existing = ctx.conns.get(id);
-  if (existing && existing !== conn) {
-    if (existing.open) {
-      // Duplicate path to the same peer — keep the established one.
-      try {
-        conn.close();
-      } catch {
-        /* ignore */
-      }
-      return;
-    }
-    // Stale half-open attempt — replace it.
-    try {
-      existing.close();
-    } catch {
-      /* ignore */
-    }
-  }
-
-  ctx.conns.set(id, conn);
-  conn.on("data", (raw) => handleMemberData(ctx, conn, raw));
-  conn.on("close", () => dropConnection(ctx, conn));
-  conn.on("error", (err: unknown) => {
-    logger.warn("connection error", id, err);
-    dropConnection(ctx, conn);
-  });
-}
-
-function dropConnection(ctx: SessionContext, conn: DataConnection): void {
-  // Superseded connection (replaced by a newer one) — the live one owns the
-  // roster entry now, so ignore this close entirely.
-  if (ctx.conns.get(conn.peer) !== conn) return;
-  ctx.conns.delete(conn.peer);
-  if (conn.peer === channelCode.value) {
-    // The host dropped (refresh/crash/sleep). Keep it in the roster as
-    // offline — the session watchdog re-probes and reconnects when it's back.
-    setParticipantOnline(conn.peer, false);
-  } else {
-    // Local detection — no `left` broadcast needed, everyone has every pair.
-    removeParticipant(conn.peer);
-  }
-}
-
 /**
  * Re-establish the connection to the host after it went offline (e.g. the
  * host refreshed and restored the same channel code). On open we announce
@@ -128,7 +85,7 @@ export function reconnectToHost(
     metadata: connectionMetadata(name),
     reliable: true,
   });
-  bindMemberConnection(ctx, conn);
+  bindConnection(ctx, conn, handleMemberData);
   conn.on("open", () => {
     setParticipantOnline(hostId, true);
     try {
@@ -147,7 +104,7 @@ function ensureControlConnection(ctx: SessionContext, id: string): void {
     metadata: connectionMetadata(selfName.value),
     reliable: true,
   });
-  bindMemberConnection(ctx, conn);
+  bindConnection(ctx, conn, handleMemberData);
 }
 
 function handleMemberData(
@@ -177,17 +134,11 @@ function handleMemberData(
       break;
     }
     case "mute":
-      setParticipantMuted(msg.id, msg.muted);
+      handleMute(msg);
       break;
     case "hello": {
       if (msg.id === selfId.value) break;
-      const existing = roster.value[msg.id];
-      addParticipant({
-        id: msg.id,
-        name: msg.name,
-        muted: existing?.muted ?? false,
-      });
-      syncCall(msg.id);
+      handleHello(msg);
       break;
     }
     default:

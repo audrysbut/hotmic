@@ -22,7 +22,8 @@ import {
   toast,
 } from "./state/store";
 import { createPeer } from "./net/peerClient";
-import { setupHost, broadcast } from "./net/channelHost";
+import { setupHost } from "./net/channelHost";
+import { broadcast, closeQuietly } from "./net/connection";
 import { setupMember, connectToHost, reconnectToHost } from "./net/channelMember";
 import { type SessionContext } from "./net/protocol";
 import {
@@ -42,7 +43,13 @@ import {
   resumeAudioContext,
 } from "./audio/voiceActivity";
 import { detachAllRemote } from "./audio/playback";
-import { describePeerError } from "./lib/errors";
+import {
+  describePeerError,
+  isSignalingError,
+  isTransientError,
+  peerErrorType,
+} from "./lib/errors";
+import { installDiagnostics } from "./lib/diagnostics";
 import { generateCode, isValidCode, normalizeCode } from "./net/codes";
 import { logger } from "./lib/logger";
 
@@ -80,25 +87,8 @@ export async function createChannel(
   rememberName(trimmed);
   lastAttempt = { mode: "create", code: fixedCode ?? "", name: trimmed };
   errorMsg.value = null;
-  phase.value = "requesting-mic";
-  await resumeAudioContext();
-
-  let stream: MediaStream;
-  try {
-    stream = await acquireLocalStream(inputId.value);
-  } catch (err) {
-    logger.warn("getUserMedia failed", err);
-    errorMsg.value =
-      "Microphone access was denied. Allow the microphone for this site, then try again.";
-    phase.value = "error";
-    return;
-  }
-  // Claim the stream immediately: every failure path below runs teardown(),
-  // which only stops `localStream` — without this the mic would stay live.
-  localStream = stream;
-  startLocalMonitor(stream);
-  void refreshDevices();
-  warnIfNoAec(stream);
+  const stream = await prepareMic();
+  if (!stream) return;
 
   phase.value = "connecting";
   let peer: Peer | null = null;
@@ -107,7 +97,7 @@ export async function createChannel(
       peer = await createPeer(fixedCode);
       channelCode.value = fixedCode;
     } catch (err) {
-      const type = (err as { type?: string }).type ?? "unknown";
+      const type = peerErrorType(err);
       if (type === "unavailable-id") {
         // Another instance holds the old code — don't offer this session again.
         clearSession();
@@ -124,7 +114,7 @@ export async function createChannel(
         peer = await createPeer(code);
         channelCode.value = code;
       } catch (err) {
-        const type = (err as { type?: string }).type ?? "unknown";
+        const type = peerErrorType(err);
         if (type === "unavailable-id") continue; // code collision — retry
         fail(describePeerError(type));
         return;
@@ -157,24 +147,8 @@ export async function joinChannel(rawCode: string, name: string): Promise<void> 
   rememberName(trimmed);
   lastAttempt = { mode: "join", code, name: trimmed };
   errorMsg.value = null;
-  phase.value = "requesting-mic";
-  await resumeAudioContext();
-
-  let stream: MediaStream;
-  try {
-    stream = await acquireLocalStream(inputId.value);
-  } catch (err) {
-    logger.warn("getUserMedia failed", err);
-    errorMsg.value =
-      "Microphone access was denied. Allow the microphone for this site, then try again.";
-    phase.value = "error";
-    return;
-  }
-  // Claim the stream immediately (see createChannel) so failure paths stop it.
-  localStream = stream;
-  startLocalMonitor(stream);
-  void refreshDevices();
-  warnIfNoAec(stream);
+  const stream = await prepareMic();
+  if (!stream) return;
 
   pendingJoin = { code, name: trimmed };
   joinAttempts = 0;
@@ -253,13 +227,12 @@ async function beginJoin(
   try {
     peer = await createPeer();
   } catch (err) {
-    const type = (err as { type?: string }).type ?? "unknown";
-    if (canRetryJoin() && isTransient(type)) scheduleJoinRetry(type);
+    const type = peerErrorType(err);
+    if (canRetryJoin() && isTransientError(type)) scheduleJoinRetry(type);
     else fail(describePeerError(type));
     return;
   }
 
-  localStream = stream;
   isHost.value = false;
   clearSelf();
   selfId.value = peer.id;
@@ -289,16 +262,6 @@ function canRetryJoin(): boolean {
     Date.now() < joinDeadline - RETRY_DELAY_MS &&
     !!pendingJoin &&
     !!localStream
-  );
-}
-
-function isTransient(type: string): boolean {
-  return (
-    type === "peer-unavailable" ||
-    type === "network" ||
-    type === "socket-error" ||
-    type === "socket-closed" ||
-    type === "server-error"
   );
 }
 
@@ -414,35 +377,39 @@ function startWatchdog(peer: Peer): void {
       tryReconnect(peer);
     }
 
-    // Member side: the host went offline (refresh/crash) — re-probe until
-    // it restores, then `hello` rebuilds the roster and media both ways.
-    if (
-      phase.value === "connected" &&
-      !isHost.value &&
-      ctx &&
-      !peer.disconnected
-    ) {
-      const hostId = channelCode.value;
-      const host = roster.value[hostId];
-      if (host && host.online === false) {
-        const conn = ctx.conns.get(hostId);
-        if (conn?.open) {
-          setParticipantOnline(hostId, true);
-        } else {
-          if (conn) {
-            try {
-              conn.close();
-            } catch {
-              /* ignore */
-            }
-            ctx.conns.delete(hostId);
-          }
-          logger.info("watchdog: probing host", hostId);
-          reconnectToHost(ctx, hostId, selfName.value);
-        }
-      }
-    }
+    probeHost(peer);
   }, WATCHDOG_MS);
+}
+
+/**
+ * Member side of the watchdog: the host went offline (refresh/crash) —
+ * re-probe every tick until it restores, then `hello` rebuilds the roster
+ * and media both ways.
+ */
+function probeHost(peer: Peer): void {
+  if (
+    phase.value !== "connected" ||
+    isHost.value ||
+    !ctx ||
+    peer.disconnected
+  ) {
+    return;
+  }
+  const hostId = channelCode.value;
+  const host = roster.value[hostId];
+  if (!host || host.online !== false) return;
+
+  const conn = ctx.conns.get(hostId);
+  if (conn?.open) {
+    setParticipantOnline(hostId, true);
+    return;
+  }
+  if (conn) {
+    closeQuietly(conn);
+    ctx.conns.delete(hostId);
+  }
+  logger.info("watchdog: probing host", hostId);
+  reconnectToHost(ctx, hostId, selfName.value);
 }
 
 function stopWatchdog(): void {
@@ -452,12 +419,12 @@ function stopWatchdog(): void {
   }
 }
 
-function onPeerError(err: { type?: string }): void {
-  const type = err.type ?? "unknown";
+function onPeerError(err: unknown): void {
+  const type = peerErrorType(err);
   logger.warn("peer error", type);
 
   if (phase.value === "connecting") {
-    if (isTransient(type) && canRetryJoin()) {
+    if (isTransientError(type) && canRetryJoin()) {
       scheduleJoinRetry(type);
       return;
     }
@@ -466,23 +433,48 @@ function onPeerError(err: { type?: string }): void {
   }
   if (phase.value !== "connected") return;
 
-  switch (type) {
-    case "peer-unavailable":
-      // Stale roster entry — callManager retries while the peer is known.
-      return;
-    case "network":
-    case "socket-error":
-    case "socket-closed":
-    case "server-error":
-      // Signaling is down: flag it visibly AND actually reconnect (not just
-      // toast — a disconnected Peer never recovers on its own).
-      signalingDown.value = true;
-      toast("Reconnecting…");
-      if (ctx) tryReconnect(ctx.peer);
-      return;
-    default:
-      toast(describePeerError(type));
+  if (type === "peer-unavailable") {
+    // Stale roster entry — callManager retries while the peer is known.
+    return;
   }
+  if (isSignalingError(type)) {
+    // Signaling is down: flag it visibly AND actually reconnect (not just
+    // toast — a disconnected Peer never recovers on its own).
+    signalingDown.value = true;
+    toast("Reconnecting…");
+    if (ctx) tryReconnect(ctx.peer);
+    return;
+  }
+  toast(describePeerError(type));
+}
+
+/**
+ * Open the microphone, claim it into `localStream` and wire the local level
+ * meter. Returns null after showing the error screen when permission is
+ * denied — callers must bail out in that case.
+ *
+ * The stream is claimed *before* any Peer work happens: every failure path
+ * below runs teardown(), which only stops `localStream`.
+ */
+async function prepareMic(): Promise<MediaStream | null> {
+  phase.value = "requesting-mic";
+  await resumeAudioContext();
+
+  let stream: MediaStream;
+  try {
+    stream = await acquireLocalStream(inputId.value);
+  } catch (err) {
+    logger.warn("getUserMedia failed", err);
+    errorMsg.value =
+      "Microphone access was denied. Allow the microphone for this site, then try again.";
+    phase.value = "error";
+    return null;
+  }
+  localStream = stream;
+  startLocalMonitor(stream);
+  void refreshDevices();
+  warnIfNoAec(stream);
+  return stream;
 }
 
 function startLocalMonitor(stream: MediaStream): void {
@@ -537,13 +529,7 @@ function teardownPeerOnly(): void {
   teardownCallManager();
   detachAllRemote();
   if (ctx) {
-    for (const conn of ctx.conns.values()) {
-      try {
-        conn.close();
-      } catch {
-        /* ignore */
-      }
-    }
+    for (const conn of ctx.conns.values()) closeQuietly(conn);
     ctx.conns.clear();
     try {
       ctx.peer.destroy();
@@ -555,9 +541,7 @@ function teardownPeerOnly(): void {
 }
 
 function teardown(): void {
-  sessionActive = false;
-  clearJoinTimer();
-  stopWatchdog();
+  teardownPeerOnly();
   if (retryTimer) {
     window.clearTimeout(retryTimer);
     retryTimer = 0;
@@ -565,9 +549,6 @@ function teardown(): void {
   pendingJoin = null;
   localMonitor?.stop();
   localMonitor = null;
-  teardownCallManager();
-  detachAllRemote();
-  teardownPeerOnly();
 
   stopStream(localStream);
   localStream = null;
@@ -575,25 +556,8 @@ function teardown(): void {
 
 /* ------------------------------------------------------------ diagnostics */
 
-declare global {
-  interface Window {
-    __hotmic?: unknown;
-  }
-}
-
-// Small support handle: inspect signaling health from the console
-// (used during debugging of "channel not found" reports).
-window.__hotmic = {
-  get peer() {
-    return ctx?.peer ?? null;
-  },
-  get state() {
-    return {
-      phase: phase.value,
-      signalingDown: signalingDown.value,
-      code: channelCode.value,
-      roster: roster.value,
-      joinAttempts,
-    };
-  },
-};
+// Console support handle (see lib/diagnostics.ts).
+installDiagnostics(
+  () => ctx?.peer ?? null,
+  () => joinAttempts,
+);
