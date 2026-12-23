@@ -3,6 +3,7 @@ import { syncCall } from "../audio/callManager";
 import { logger } from "../lib/logger";
 import {
   addParticipant,
+  channelCode,
   selfId,
   selfName,
   setParticipantOnline,
@@ -10,6 +11,7 @@ import {
 import {
   bindConnection,
   closeQuietly,
+  evictParticipant,
   handleHello,
   handleMute,
   rejectForeign,
@@ -109,7 +111,7 @@ function ensureControlConnection(ctx: SessionContext, id: string): void {
 
 function handleMemberData(
   ctx: SessionContext,
-  _conn: DataConnection,
+  conn: DataConnection,
   raw: unknown,
 ): void {
   const msg = parseMessage(raw);
@@ -139,6 +141,21 @@ function handleMemberData(
     case "hello": {
       if (msg.id === selfId.value) break;
       handleHello(msg);
+      break;
+    }
+    case "kick": {
+      // Trust rule: only the host may evict. Any peer on the shared public
+      // broker can send this message — a member-originated kick is ignored,
+      // otherwise one peer could sever other people's mesh pairs.
+      if (conn.peer !== channelCode.value) {
+        logger.warn("ignored kick from non-host", conn.peer);
+        break;
+      }
+      if (msg.id === selfId.value) {
+        ctx.onKicked?.(); // us — the session orchestrator tears down
+        break;
+      }
+      evictParticipant(ctx, msg.id);
       break;
     }
     default:

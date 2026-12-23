@@ -1,5 +1,5 @@
 import type { DataConnection } from "peerjs";
-import { syncCall } from "../audio/callManager";
+import { evictCall, syncCall } from "../audio/callManager";
 import { logger } from "../lib/logger";
 import {
   addParticipant,
@@ -59,6 +59,22 @@ function dropConnection(ctx: SessionContext, conn: DataConnection): void {
   ctx.conns.delete(conn.peer);
   if (conn.peer === channelCode.value) setParticipantOnline(conn.peer, false);
   else removeParticipant(conn.peer);
+}
+
+/**
+ * Drop a participant everywhere this node can reach — used when the host
+ * evicts someone (`kick`). Order matters: the roster entry goes first so the
+ * callManager's retry-while-known loop stops, then media, then the data
+ * connection (its close handler sees an already-clean state and no-ops).
+ */
+export function evictParticipant(ctx: SessionContext, id: string): void {
+  removeParticipant(id);
+  evictCall(id);
+  const conn = ctx.conns.get(id);
+  if (conn) {
+    ctx.conns.delete(id);
+    closeQuietly(conn);
+  }
 }
 
 /**

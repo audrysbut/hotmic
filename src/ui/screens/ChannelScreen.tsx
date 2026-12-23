@@ -1,7 +1,9 @@
+import { kickParticipant } from "../../session";
 import {
   channelCode,
   isHost,
   participants,
+  selfId,
   sheet,
   signalingDown,
 } from "../../state/store";
@@ -44,7 +46,12 @@ export function ChannelScreen() {
 
           <div class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-2 xl:grid-cols-3">
             {parts.map((p) => (
-              <ParticipantTile key={p.id} p={p} />
+              <ParticipantTile
+                key={p.id}
+                p={p}
+                canKick={isHost.value && p.id !== selfId.value}
+                onKick={() => kickParticipant(p.id)}
+              />
             ))}
           </div>
 

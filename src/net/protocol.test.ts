@@ -76,6 +76,23 @@ describe("parseMessage", () => {
     expect(parseMessage({ type: "hello", id: "a" })).toBeNull();
   });
 
+  test("accepts a kick with a non-empty string id", () => {
+    expect(parseMessage({ type: "kick", id: "peer-x" })).toEqual({
+      type: "kick",
+      id: "peer-x",
+    });
+  });
+
+  test("rejects malformed kicks and whitelists their keys", () => {
+    expect(parseMessage({ type: "kick" })).toBeNull();
+    expect(parseMessage({ type: "kick", id: "" })).toBeNull();
+    expect(parseMessage({ type: "kick", id: 42 })).toBeNull();
+    expect(parseMessage({ type: "kick", id: "a", evil: true })).toEqual({
+      type: "kick",
+      id: "a",
+    });
+  });
+
   test("rejects unknown types and non-objects", () => {
     expect(parseMessage({ type: "left" })).toBeNull();
     expect(parseMessage("join")).toBeNull();

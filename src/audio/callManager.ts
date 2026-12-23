@@ -115,6 +115,32 @@ function scheduleRetry(id: string): void {
   retryTimers.set(id, timer);
 }
 
+/**
+ * Remove a participant's media entirely (kick / forced eviction).
+ *
+ * The map entry is dropped *before* closing the MediaConnection, so the close
+ * handler's `onCallDead` guard (`calls.get(id) !== call`) bails out and no
+ * retry can be scheduled for someone the roster no longer knows.
+ */
+export function evictCall(id: string): void {
+  const timer = retryTimers.get(id);
+  if (timer) {
+    window.clearTimeout(timer);
+    retryTimers.delete(id);
+  }
+  const call = calls.get(id);
+  if (call) {
+    calls.delete(id);
+    try {
+      call.close();
+    } catch {
+      /* ignore */
+    }
+  }
+  stopMonitor(id);
+  detachRemote(id);
+}
+
 function onIncomingCall(call: MediaConnection): void {
   const meta = call.metadata as { app?: unknown } | undefined;
   if (meta?.app !== APP) {

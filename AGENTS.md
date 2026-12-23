@@ -43,8 +43,10 @@ rules) — there is no prettier/eslint. Order that matters: `typecheck → build
   gossip directly, there is **no `left` message** (departure = local `close`
   event), and the channel survives the host leaving/refreshing.
 - Protocol = discriminated union in `src/net/protocol.ts`
-  (`join | welcome | joined | mute | hello`). Voice is separate: direct WebRTC
-  media per pair, deduped by id order (`smaller id calls, other answers`).
+  (`join | welcome | joined | mute | hello | kick`). Voice is separate: direct
+  WebRTC media per pair, deduped by id order (`smaller id calls, other answers`).
+  `kick` = host removes a participant (manual cleanup of a ghost tile);
+  members accept it ONLY from the host connection — never from a peer.
 - `src/session.ts` is the orchestrator (phase state machine, join retry with
   fresh Peer per attempt, reconnect watchdog). UI screens switch on the
   `phase` signal in `src/app.tsx`. State = `@preact/signals` in

@@ -10,6 +10,8 @@ export interface SessionContext {
   conns: Map<string, DataConnection>;
   /** Called once when the host answers our join with a welcome roster. */
   onWelcome?: () => void;
+  /** Called when the host evicts us from the channel (`kick` for our id). */
+  onKicked?: () => void;
 }
 
 export interface MemberInfo {
@@ -26,6 +28,8 @@ export interface MemberInfo {
  * - `joined`  host   → existing members (they then connect to the newcomer)
  * - `mute`    any    → all direct neighbours (each pair has exactly one conn)
  * - `hello`   any    → all direct neighbours (reconnect re-announce)
+ * - `kick`    host   → all (remove `id` — manual cleanup of a dead/stale
+ *                      session; members accept it ONLY from the host conn)
  *
  * `left` is implicit: every member watches its own connections' `close` events.
  */
@@ -34,7 +38,8 @@ export type Message =
   | { type: "welcome"; members: MemberInfo[] }
   | { type: "joined"; member: MemberInfo }
   | { type: "mute"; id: string; muted: boolean }
-  | { type: "hello"; id: string; name: string };
+  | { type: "hello"; id: string; name: string }
+  | { type: "kick"; id: string };
 
 /** Matches the UI's maxlength — keeps untrusted peers from bloating the roster. */
 const MAX_NAME_LENGTH = 24;
@@ -95,6 +100,10 @@ export function parseMessage(raw: unknown): Message | null {
       if (typeof raw.id !== "string" || name === null) return null;
       return { type: "hello", id: raw.id, name };
     }
+    case "kick":
+      return typeof raw.id === "string" && raw.id.length > 0
+        ? { type: "kick", id: raw.id }
+        : null;
     default:
       return null;
   }

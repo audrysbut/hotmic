@@ -24,7 +24,7 @@ import {
   peerErrorType,
 } from "./lib/errors";
 import { logger } from "./lib/logger";
-import { setupHost } from "./net/channelHost";
+import { kickParticipant as kickOnHost, setupHost } from "./net/channelHost";
 import {
   connectToHost,
   reconnectToHost,
@@ -187,6 +187,16 @@ export function retryLastAttempt(): void {
   }
 }
 
+/**
+ * Host: remove a participant from the channel — the manual escape hatch for a
+ * dead/stale session whose `close` detection never fired (ghost tile), or a
+ * live peer the host wants gone. Gossips a `kick`; every node evicts locally.
+ */
+export function kickParticipant(id: string): void {
+  if (!ctx || !isHost.value || id === selfId.value) return;
+  kickOnHost(ctx, id);
+}
+
 /* --------------------------------------------------------------- actions */
 
 export function setLocalMuted(next: boolean): void {
@@ -260,6 +270,13 @@ async function beginJoin(
     pendingJoin = null;
     saveSession({ mode: "join", code, name });
     if (phase.value === "connecting") phase.value = "connected";
+  };
+
+  context.onKicked = () => {
+    // The host evicted us: leave cleanly with a reason. No rejoin prompt —
+    // a kick is not a refresh (clearSession runs inside leaveChannel).
+    leaveChannel();
+    toast("The host removed you from this channel.");
   };
 
   connectToHost(context, code, name);
