@@ -16,4 +16,4 @@ export interface Toast {
   text: string;
 }
 
-export type Sheet = "none" | "devices" | "share" | "volume";
+export type Sheet = "none" | "devices" | "volume";
