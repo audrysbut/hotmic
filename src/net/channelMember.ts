@@ -1,9 +1,12 @@
 import type { DataConnection } from "peerjs";
+import { syncCall } from "../audio/callManager";
+import { logger } from "../lib/logger";
 import {
-  type SessionContext,
-  connectionMetadata,
-  parseMessage,
-} from "./protocol";
+  addParticipant,
+  selfId,
+  selfName,
+  setParticipantOnline,
+} from "../state/store";
 import {
   bindConnection,
   closeQuietly,
@@ -12,13 +15,10 @@ import {
   rejectForeign,
 } from "./connection";
 import {
-  addParticipant,
-  selfId,
-  selfName,
-  setParticipantOnline,
-} from "../state/store";
-import { syncCall } from "../audio/callManager";
-import { logger } from "../lib/logger";
+  connectionMetadata,
+  parseMessage,
+  type SessionContext,
+} from "./protocol";
 
 /**
  * Member role: rendezvous with the host, then maintain the control mesh.

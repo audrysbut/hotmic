@@ -1,9 +1,6 @@
 import type { DataConnection } from "peerjs";
-import {
-  type Message,
-  type SessionContext,
-  isHotmicConnection,
-} from "./protocol";
+import { syncCall } from "../audio/callManager";
+import { logger } from "../lib/logger";
 import {
   addParticipant,
   channelCode,
@@ -12,8 +9,11 @@ import {
   setParticipantMuted,
   setParticipantOnline,
 } from "../state/store";
-import { syncCall } from "../audio/callManager";
-import { logger } from "../lib/logger";
+import {
+  isHotmicConnection,
+  type Message,
+  type SessionContext,
+} from "./protocol";
 
 /** Handler for inbound control traffic — bound per role (host vs member). */
 export type DataHandler = (

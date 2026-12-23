@@ -5,13 +5,13 @@ import {
   sheet,
   signalingDown,
 } from "../../state/store";
-import { useWakeLock } from "../hooks/useWakeLock";
 import { ControlBar } from "../components/ControlBar";
-import { ParticipantTile } from "../components/ParticipantTile";
-import { InvitePanel } from "../components/Invite";
 import { DeviceSheet } from "../components/DeviceSheet";
-import { VolumeSheet } from "../components/VolumeSheet";
+import { InvitePanel } from "../components/Invite";
 import { HotMicLogo } from "../components/icons";
+import { ParticipantTile } from "../components/ParticipantTile";
+import { VolumeSheet } from "../components/VolumeSheet";
+import { useWakeLock } from "../hooks/useWakeLock";
 
 export function ChannelScreen() {
   useWakeLock();

@@ -1,14 +1,14 @@
+import type { ComponentChildren } from "preact";
+import { useEffect, useRef, useState } from "preact/hooks";
+import { leaveChannel, setLocalMuted } from "../../session";
 import { muted, sheet } from "../../state/store";
-import { setLocalMuted, leaveChannel } from "../../session";
 import {
+  DevicesIcon,
+  LeaveIcon,
   MicIcon,
   MicOffIcon,
   VolumeIcon,
-  DevicesIcon,
-  LeaveIcon,
 } from "./icons";
-import { useEffect, useRef, useState } from "preact/hooks";
-import type { ComponentChildren } from "preact";
 
 export function MuteButton() {
   const isMuted = muted.value;
@@ -84,7 +84,11 @@ export function ControlBar() {
       <BarButton label="Devices" onClick={() => (sheet.value = "devices")}>
         <DevicesIcon size={22} />
       </BarButton>
-      <BarButton label={confirmLeave ? "Tap again" : "Leave"} onClick={onLeave} danger>
+      <BarButton
+        label={confirmLeave ? "Tap again" : "Leave"}
+        onClick={onLeave}
+        danger
+      >
         <LeaveIcon size={22} />
       </BarButton>
     </div>

@@ -1,5 +1,5 @@
-import { errorMsg } from "../../state/store";
 import { leaveChannel, retryLastAttempt } from "../../session";
+import { errorMsg } from "../../state/store";
 import { HotMicLogo } from "../components/icons";
 
 export function ErrorScreen() {

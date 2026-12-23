@@ -14,7 +14,8 @@ export function useWakeLock(): void {
     const nav = navigator as Navigator & {
       wakeLock?: { request: (type: "screen") => Promise<WakeLock> };
     };
-    if (!nav.wakeLock) return;
+    const wakeLock = nav.wakeLock;
+    if (!wakeLock) return;
 
     let sentinel: WakeLock | null = null;
     let disposed = false;
@@ -22,7 +23,7 @@ export function useWakeLock(): void {
     const acquire = async () => {
       if (disposed || sentinel) return;
       try {
-        sentinel = await nav.wakeLock!.request("screen");
+        sentinel = await wakeLock.request("screen");
       } catch {
         /* permission denied / not allowed in this context */
       }

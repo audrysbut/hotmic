@@ -1,9 +1,9 @@
 import { render } from "preact";
 import { App } from "./app";
-import { pendingRestore, prefillCode, readSession } from "./state/store";
-import { isValidCode, normalizeCode } from "./net/codes";
 import { initDeviceTracking } from "./audio/devices";
 import { logger } from "./lib/logger";
+import { isValidCode, normalizeCode } from "./net/codes";
+import { pendingRestore, prefillCode, readSession } from "./state/store";
 import "./styles.css";
 
 // Deep link: /?c=CODE — pre-fills the join form (used by QR invites).

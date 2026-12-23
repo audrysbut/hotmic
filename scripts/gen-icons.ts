@@ -6,10 +6,11 @@
  * Zero dependencies: a tiny RGBA canvas + PNG encoder on top of node:zlib.
  * Run with: bun scripts/gen-icons.ts
  */
-import { deflateSync } from "node:zlib";
-import { writeFileSync, mkdirSync } from "node:fs";
+
+import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { deflateSync } from "node:zlib";
 
 /* ------------------------------------------------------------- PNG codec */
 
@@ -203,8 +204,10 @@ function fillRingArc(
         sd = Math.max(rIn - d, d - rOut);
       } else {
         sd =
-          Math.min(Math.hypot(px - e0x, py - e0y), Math.hypot(px - e1x, py - e1y)) -
-          half;
+          Math.min(
+            Math.hypot(px - e0x, py - e0y),
+            Math.hypot(px - e1x, py - e1y),
+          ) - half;
       }
       const cov = coverage(sd);
       if (cov > 0) c.blend(x, y, rgb, cov);
@@ -219,7 +222,16 @@ const deg = (d: number) => (d * Math.PI) / 180;
 /** HotMic mic glyph, sized/positioned by `s` (canvas-width-relative unit). */
 function drawMic(c: Canvas, cx: number, cy: number, s: number): void {
   fillCapsule(c, cx, cy - 0.14 * s, cx, cy + 0.02 * s, 0.105 * s, TEAL);
-  fillRingArc(c, cx, cy + 0.03 * s, 0.165 * s, 0.225 * s, deg(8), deg(172), TEAL);
+  fillRingArc(
+    c,
+    cx,
+    cy + 0.03 * s,
+    0.165 * s,
+    0.225 * s,
+    deg(8),
+    deg(172),
+    TEAL,
+  );
   fillCapsule(c, cx, cy + 0.245 * s, cx, cy + 0.31 * s, 0.032 * s, TEAL);
   fillCapsule(
     c,
@@ -313,7 +325,12 @@ function renderOg(width: number, height: number): Uint8Array {
   return big.downsample(SS);
 }
 
-function writePng(name: string, width: number, height: number, rgba: Uint8Array) {
+function writePng(
+  name: string,
+  width: number,
+  height: number,
+  rgba: Uint8Array,
+) {
   const path = join(OUT_DIR, name);
   writeFileSync(path, encodePNG(width, height, rgba));
   console.log(`✓ ${name} (${width}×${height})`);

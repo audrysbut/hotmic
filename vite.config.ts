@@ -1,7 +1,7 @@
-import { defineConfig, type PluginOption } from "vite";
 import preact from "@preact/preset-vite";
 import tailwindcss from "@tailwindcss/vite";
 import basicSsl from "@vitejs/plugin-basic-ssl";
+import { defineConfig, type PluginOption } from "vite";
 
 // Relative base works for GitHub Pages project sites, user sites and local dev
 // alike — safe because routing is query-param only (/?c=CODE), never path-based.

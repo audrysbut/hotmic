@@ -1,10 +1,7 @@
 import type { DataConnection } from "peerjs";
-import {
-  type Message,
-  type SessionContext,
-  type MemberInfo,
-  parseMessage,
-} from "./protocol";
+import { syncCall } from "../audio/callManager";
+import { logger } from "../lib/logger";
+import { addParticipant, roster } from "../state/store";
 import {
   bindConnection,
   broadcast,
@@ -12,9 +9,12 @@ import {
   handleMute,
   rejectForeign,
 } from "./connection";
-import { addParticipant, roster } from "../state/store";
-import { syncCall } from "../audio/callManager";
-import { logger } from "../lib/logger";
+import {
+  type MemberInfo,
+  type Message,
+  parseMessage,
+  type SessionContext,
+} from "./protocol";
 
 /**
  * Host role: initial rendezvous only.

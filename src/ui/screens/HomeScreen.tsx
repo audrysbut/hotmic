@@ -1,10 +1,10 @@
 import { useState } from "preact/hooks";
-import { prefillCode, selfName } from "../../state/store";
+import { CODE_LENGTH, isValidCode } from "../../net/codes";
 import { createChannel, joinChannel } from "../../session";
-import { isValidCode, CODE_LENGTH } from "../../net/codes";
-import { NamePrompt } from "../components/NamePrompt";
+import { prefillCode, selfName } from "../../state/store";
 import { ChannelCodeField } from "../components/ChannelCodeField";
 import { HotMicLogo } from "../components/icons";
+import { NamePrompt } from "../components/NamePrompt";
 
 export function HomeScreen() {
   const [name, setName] = useState(selfName.value);
@@ -128,7 +128,7 @@ export function HomeScreen() {
           )}
 
           {/* Enables implicit submission from either input (Enter). */}
-          <button type="submit" class="hidden" tabindex={-1} aria-hidden="true" />
+          <button type="submit" class="hidden" tabindex={-1} />
         </form>
 
         {invited && (

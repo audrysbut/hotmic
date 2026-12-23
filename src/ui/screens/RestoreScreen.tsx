@@ -1,5 +1,5 @@
-import { clearSession, pendingRestore } from "../../state/store";
 import { createChannel, joinChannel } from "../../session";
+import { clearSession, pendingRestore } from "../../state/store";
 import { HotMicLogo } from "../components/icons";
 
 /**

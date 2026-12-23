@@ -31,7 +31,6 @@ export function normalizeCode(input: string): string {
 
 export function isValidCode(code: string): boolean {
   return (
-    code.length === CODE_LENGTH &&
-    [...code].every((c) => ALPHABET.includes(c))
+    code.length === CODE_LENGTH && [...code].every((c) => ALPHABET.includes(c))
   );
 }

@@ -1,9 +1,9 @@
 import type { MediaConnection, Peer } from "peerjs";
+import { logger } from "../lib/logger";
+import { APP, PROTO_VERSION } from "../net/protocol";
+import { roster, setSpeaking } from "../state/store";
 import { attachRemote, detachRemote } from "./playback";
 import { VoiceActivityMonitor } from "./voiceActivity";
-import { roster, setSpeaking } from "../state/store";
-import { APP, PROTO_VERSION } from "../net/protocol";
-import { logger } from "../lib/logger";
 
 /**
  * Full-mesh media management.
@@ -154,10 +154,7 @@ function onIncomingCall(call: MediaConnection): void {
 
 function startMonitor(id: string, stream: MediaStream): void {
   stopMonitor(id);
-  const monitor = new VoiceActivityMonitor(
-    stream,
-    (on) => setSpeaking(id, on),
-  );
+  const monitor = new VoiceActivityMonitor(stream, (on) => setSpeaking(id, on));
   monitor.start();
   monitors.set(id, monitor);
 }

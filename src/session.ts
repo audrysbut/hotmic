@@ -1,5 +1,40 @@
 import type { Peer, PeerError, PeerErrorType } from "peerjs";
 import {
+  initCallManager,
+  replaceLocalStream,
+  teardownCallManager,
+} from "./audio/callManager";
+import { refreshDevices } from "./audio/devices";
+import {
+  acquireLocalStream,
+  hasEchoCancellation,
+  setTrackEnabled,
+  stopStream,
+} from "./audio/localStream";
+import { detachAllRemote } from "./audio/playback";
+import {
+  resumeAudioContext,
+  VoiceActivityMonitor,
+} from "./audio/voiceActivity";
+import { installDiagnostics } from "./lib/diagnostics";
+import {
+  describePeerError,
+  isSignalingError,
+  isTransientError,
+  peerErrorType,
+} from "./lib/errors";
+import { logger } from "./lib/logger";
+import { setupHost } from "./net/channelHost";
+import {
+  connectToHost,
+  reconnectToHost,
+  setupMember,
+} from "./net/channelMember";
+import { generateCode, isValidCode, normalizeCode } from "./net/codes";
+import { broadcast, closeQuietly } from "./net/connection";
+import { createPeer } from "./net/peerClient";
+import type { SessionContext } from "./net/protocol";
+import {
   addParticipant,
   channelCode,
   clearSession,
@@ -8,50 +43,19 @@ import {
   isHost,
   micLevel,
   muted,
+  phase,
   rememberName,
   resetSession,
   roster,
   saveSession,
   selfId,
   selfName,
+  setInputDevice,
   setParticipantMuted,
   setParticipantOnline,
-  setInputDevice,
   signalingDown,
-  phase,
   toast,
 } from "./state/store";
-import { createPeer } from "./net/peerClient";
-import { setupHost } from "./net/channelHost";
-import { broadcast, closeQuietly } from "./net/connection";
-import { setupMember, connectToHost, reconnectToHost } from "./net/channelMember";
-import { type SessionContext } from "./net/protocol";
-import {
-  acquireLocalStream,
-  hasEchoCancellation,
-  setTrackEnabled,
-  stopStream,
-} from "./audio/localStream";
-import {
-  initCallManager,
-  replaceLocalStream,
-  teardownCallManager,
-} from "./audio/callManager";
-import { refreshDevices } from "./audio/devices";
-import {
-  VoiceActivityMonitor,
-  resumeAudioContext,
-} from "./audio/voiceActivity";
-import { detachAllRemote } from "./audio/playback";
-import {
-  describePeerError,
-  isSignalingError,
-  isTransientError,
-  peerErrorType,
-} from "./lib/errors";
-import { installDiagnostics } from "./lib/diagnostics";
-import { generateCode, isValidCode, normalizeCode } from "./net/codes";
-import { logger } from "./lib/logger";
 
 const JOIN_TIMEOUT_MS = 10_000; // total deadline for the whole join
 const WATCHDOG_MS = 3_000; // signaling-health check
@@ -69,8 +73,11 @@ let sessionActive = false;
 let pendingJoin: { code: string; name: string } | null = null;
 let joinDeadline = 0;
 let joinAttempts = 0;
-let lastAttempt: { mode: "create" | "join"; code: string; name: string } | null =
-  null;
+let lastAttempt: {
+  mode: "create" | "join";
+  code: string;
+  name: string;
+} | null = null;
 
 /* ------------------------------------------------------------- lifecycle */
 
@@ -140,7 +147,10 @@ export async function createChannel(
   saveSession({ mode: "host", code: channelCode.value, name: trimmed });
 }
 
-export async function joinChannel(rawCode: string, name: string): Promise<void> {
+export async function joinChannel(
+  rawCode: string,
+  name: string,
+): Promise<void> {
   const code = normalizeCode(rawCode);
   const trimmed = name.trim();
   if (!trimmed || !isValidCode(code)) return;
@@ -397,7 +407,8 @@ function probeHost(peer: Peer): void {
   }
   const hostId = channelCode.value;
   const host = roster.value[hostId];
-  if (!host || host.online !== false) return;
+  // Missing host or not known-offline → nothing to probe.
+  if (host?.online !== false) return;
 
   const conn = ctx.conns.get(hostId);
   if (conn?.open) {

@@ -43,7 +43,13 @@ export function Sheet({ title, onClose, children }: SheetProps) {
 
   return (
     <div class="fixed inset-0 z-40 flex items-end justify-center sm:items-center">
-      <div class="absolute inset-0 bg-black/60" onClick={onClose} />
+      <button
+        type="button"
+        aria-label="Close"
+        tabIndex={-1}
+        onClick={onClose}
+        class="absolute inset-0 bg-black/60"
+      />
       <div
         ref={panelRef}
         role="dialog"

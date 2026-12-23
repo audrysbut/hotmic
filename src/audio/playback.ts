@@ -1,12 +1,7 @@
 import { effect } from "@preact/signals";
-import {
-  audioBlocked,
-  masterVolume,
-  outputId,
-  volumeOf,
-} from "../state/store";
-import { outputSupported } from "./devices";
 import { logger } from "../lib/logger";
+import { audioBlocked, masterVolume, outputId, volumeOf } from "../state/store";
+import { outputSupported } from "./devices";
 
 /**
  * One hidden <audio> element per remote participant.
@@ -116,7 +111,8 @@ function wavTone(freq: number, seconds: number, sampleRate = 22050): string {
   const view = new DataView(data.buffer);
 
   const writeStr = (offset: number, s: string) => {
-    for (let i = 0; i < s.length; i++) view.setUint8(offset + i, s.charCodeAt(i));
+    for (let i = 0; i < s.length; i++)
+      view.setUint8(offset + i, s.charCodeAt(i));
   };
   writeStr(0, "RIFF");
   view.setUint32(4, 36 + n * 2, true);

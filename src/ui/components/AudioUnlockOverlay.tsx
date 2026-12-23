@@ -1,5 +1,5 @@
-import { audioBlocked } from "../../state/store";
 import { unlockAudio } from "../../audio/playback";
+import { audioBlocked } from "../../state/store";
 import { MicIcon } from "./icons";
 
 /**

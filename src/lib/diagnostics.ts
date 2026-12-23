@@ -1,10 +1,5 @@
 import type { Peer } from "peerjs";
-import {
-  channelCode,
-  phase,
-  roster,
-  signalingDown,
-} from "../state/store";
+import { channelCode, phase, roster, signalingDown } from "../state/store";
 
 export interface DiagnosticsState {
   phase: string;

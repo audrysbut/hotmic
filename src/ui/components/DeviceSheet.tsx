@@ -1,3 +1,7 @@
+import type { ComponentChildren } from "preact";
+import { chooseOutput, outputSupported } from "../../audio/devices";
+import { playTestTone } from "../../audio/playback";
+import { switchInput } from "../../session";
 import {
   inputDevices,
   inputId,
@@ -6,12 +10,8 @@ import {
   outputId,
   sheet,
 } from "../../state/store";
-import { chooseOutput, outputSupported } from "../../audio/devices";
-import { playTestTone } from "../../audio/playback";
-import { switchInput } from "../../session";
-import { Sheet } from "./Sheet";
 import { DevicesIcon, MicIcon } from "./icons";
-import type { ComponentChildren } from "preact";
+import { Sheet } from "./Sheet";
 
 const selectClass =
   "w-full rounded-xl border border-line bg-panel px-3 py-3 text-base text-slate-100 outline-none focus:border-accent";

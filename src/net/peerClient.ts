@@ -1,4 +1,9 @@
-import { Peer, type PeerError, type PeerErrorType, type PeerOptions } from "peerjs";
+import {
+  Peer,
+  type PeerError,
+  type PeerErrorType,
+  type PeerOptions,
+} from "peerjs";
 import { logger } from "../lib/logger";
 
 function baseOptions(): PeerOptions {

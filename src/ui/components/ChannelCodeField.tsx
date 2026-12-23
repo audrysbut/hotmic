@@ -1,4 +1,4 @@
-import { normalizeCode, CODE_LENGTH } from "../../net/codes";
+import { CODE_LENGTH, normalizeCode } from "../../net/codes";
 
 interface Props {
   value: string;
@@ -26,7 +26,9 @@ export function ChannelCodeField({ value, onInput, error }: Props) {
         ].join(" ")}
         placeholder="········"
         value={value}
-        onInput={(e) => onInput(normalizeCode((e.target as HTMLInputElement).value))}
+        onInput={(e) =>
+          onInput(normalizeCode((e.target as HTMLInputElement).value))
+        }
       />
       {error && <span class="mt-1.5 block text-xs text-danger">{error}</span>}
     </label>

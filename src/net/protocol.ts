@@ -51,7 +51,11 @@ function cleanName(raw: unknown): string | null {
 }
 
 function toMember(raw: unknown): MemberInfo | null {
-  if (!isRecord(raw) || typeof raw.id !== "string" || typeof raw.muted !== "boolean") {
+  if (
+    !isRecord(raw) ||
+    typeof raw.id !== "string" ||
+    typeof raw.muted !== "boolean"
+  ) {
     return null;
   }
   const name = cleanName(raw.name);

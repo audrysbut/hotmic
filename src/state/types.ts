@@ -1,9 +1,5 @@
 export type Phase =
-  | "idle"
-  | "requesting-mic"
-  | "connecting"
-  | "connected"
-  | "error";
+  "idle" | "requesting-mic" | "connecting" | "connected" | "error";
 
 export interface Participant {
   id: string;

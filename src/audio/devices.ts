@@ -1,8 +1,4 @@
-import {
-  inputDevices,
-  outputDevices,
-  setOutputDevice,
-} from "../state/store";
+import { inputDevices, outputDevices, setOutputDevice } from "../state/store";
 
 /**
  * `setSinkId` routes playback to a chosen output device.

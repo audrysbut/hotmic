@@ -1,7 +1,7 @@
-import type { Participant } from "../../state/types";
 import { selfId, speaking } from "../../state/store";
-import { SpeakingRing } from "./SpeakingRing";
+import type { Participant } from "../../state/types";
 import { MicOffIcon } from "./icons";
+import { SpeakingRing } from "./SpeakingRing";
 
 export function ParticipantTile({ p }: { p: Participant }) {
   const isSelf = p.id === selfId.value;

@@ -38,11 +38,11 @@ Source: GitHub Actions**.
 
 ## How it works
 
-| Plane | Transport | Notes |
-|---|---|---|
-| Signaling | Public PeerJS cloud (`0.peerjs.com`) | only for WebRTC handshakes |
-| Rendezvous | Host peer = channel code | existing members then mesh with joiners |
-| Voice | Full-mesh WebRTC media | one connection per pair, id-order dedupe |
+| Plane      | Transport                            | Notes                                    |
+| ---------- | ------------------------------------ | ---------------------------------------- |
+| Signaling  | Public PeerJS cloud (`0.peerjs.com`) | only for WebRTC handshakes               |
+| Rendezvous | Host peer = channel code             | existing members then mesh with joiners  |
+| Voice      | Full-mesh WebRTC media               | one connection per pair, id-order dedupe |
 
 Documented limits: comfortable up to ~6–8 participants (full mesh); new joins
 need the host online; iOS suspends audio when the app is backgrounded.

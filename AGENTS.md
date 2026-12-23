@@ -1,6 +1,8 @@
 # AGENTS.md
 
-HotMic — P2P squad voice chat (Bun + Vite + Preact + TS + PeerJS). Single package, no monorepo, **no test suite**: `typecheck` + `build` are the only gates (CI runs both before deploy).
+HotMic — P2P squad voice chat (Bun + Vite + Preact + TS + PeerJS). Single
+package, no monorepo. Gates: `typecheck` → `build` (CI runs both before
+deploy), plus `test` and `lint`.
 
 ## Hard rules (from repo owner)
 
@@ -19,18 +21,22 @@ bun run dev:lan             # LAN=1 vite --host → HTTPS (self-signed). REQUIRE
                             #   phone testing: getUserMedia needs a secure context
 bun run typecheck           # tsc --noEmit — run before every commit
 bun run build               # vite build → dist/
+bun run test                # bun test — unit tests (*.test.ts next to source)
+bun run lint                # biome check (format + lint + import order);
+                           #   bunx biome check --write . applies fixes
 bun run icons               # regenerates public/*.png + og.png from scripts/gen-icons.ts
                             #   (zero-dep PNG encoder; do NOT hand-edit those PNGs)
 ```
 
-No lint/prettier/test commands exist. Order that matters: `typecheck → build`.
+Lint/format is Biome (`biome.json`: 2-space, double quotes, recommended
+rules) — there is no prettier/eslint. Order that matters: `typecheck → build`.
 
 ## Architecture (non-obvious from filenames)
 
 - **Channel code = host's custom PeerJS peer ID** (8 chars, crypto-random,
   alphabet `ABCDEFGHJKMNPQRSTUVWXYZ23456789` — no `0O1Il` by design).
 - **Routing is query-only** (`/?c=CODE`). Vite `base: './'` (relative) is safe
-  *because of this* — do not introduce path-based routes; there is no 404.html
+  _because of this_ — do not introduce path-based routes; there is no 404.html
   SPA fallback on GitHub Pages.
 - **Host is rendezvous only; control plane is a full mesh.** After
   `join`/`welcome`, every pair holds its own data connection — roster events

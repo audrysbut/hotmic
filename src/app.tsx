@@ -1,11 +1,11 @@
 import { pendingRestore, phase } from "./state/store";
-import { HomeScreen } from "./ui/screens/HomeScreen";
-import { StatusScreen } from "./ui/screens/StatusScreen";
+import { AudioUnlockOverlay } from "./ui/components/AudioUnlockOverlay";
+import { Toasts } from "./ui/components/Toast";
 import { ChannelScreen } from "./ui/screens/ChannelScreen";
 import { ErrorScreen } from "./ui/screens/ErrorScreen";
+import { HomeScreen } from "./ui/screens/HomeScreen";
 import { RestoreScreen } from "./ui/screens/RestoreScreen";
-import { Toasts } from "./ui/components/Toast";
-import { AudioUnlockOverlay } from "./ui/components/AudioUnlockOverlay";
+import { StatusScreen } from "./ui/screens/StatusScreen";
 
 export function App() {
   const p = phase.value;

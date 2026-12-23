@@ -44,7 +44,10 @@ describe("parseMessage", () => {
   test("rejects a joined message with a malformed member", () => {
     expect(parseMessage({ type: "joined", member: { id: "a" } })).toBeNull();
     expect(
-      parseMessage({ type: "joined", member: { id: "a", name: "Ada", muted: true } }),
+      parseMessage({
+        type: "joined",
+        member: { id: "a", name: "Ada", muted: true },
+      }),
     ).toEqual({
       type: "joined",
       member: { id: "a", name: "Ada", muted: true },
@@ -52,7 +55,9 @@ describe("parseMessage", () => {
   });
 
   test("validates mute fields and whitelists keys", () => {
-    expect(parseMessage({ type: "mute", id: "a", muted: true, extra: 1 })).toEqual({
+    expect(
+      parseMessage({ type: "mute", id: "a", muted: true, extra: 1 }),
+    ).toEqual({
       type: "mute",
       id: "a",
       muted: true,

@@ -7,7 +7,8 @@ export function getAudioContext(): AudioContext {
       window.AudioContext ??
       (window as unknown as { webkitAudioContext?: typeof AudioContext })
         .webkitAudioContext;
-    ctx = new Ctor!();
+    if (!Ctor) throw new Error("Web Audio is not supported in this browser");
+    ctx = new Ctor();
   }
   if (ctx.state === "suspended") void ctx.resume().catch(() => {});
   return ctx;
