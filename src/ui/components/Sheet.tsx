@@ -1,5 +1,5 @@
 import type { ComponentChildren } from "preact";
-import { useEffect } from "preact/hooks";
+import { useEffect, useId, useRef } from "preact/hooks";
 import { CloseIcon } from "./icons";
 
 interface SheetProps {
@@ -8,19 +8,54 @@ interface SheetProps {
   children: ComponentChildren;
 }
 
-/** Mobile-first bottom sheet (full-width slide-up on phones, centred on desktop). */
+/**
+ * Mobile-first bottom sheet (full-width slide-up on phones, centred on desktop).
+ *
+ * Dialog semantics: role/labelled by the title, focus moves into the panel on
+ * open and back to the opener on close, Escape closes. The close callback is
+ * kept in a ref so the focus/keydown effect doesn't re-run on every store
+ * update (the device sheet re-renders ~15×/s while the mic meter moves).
+ */
 export function Sheet({ title, onClose, children }: SheetProps) {
+  const titleId = useId();
+  const panelRef = useRef<HTMLDivElement>(null);
+  const closeRef = useRef(onClose);
+  useEffect(() => {
+    closeRef.current = onClose;
+  });
+
   useEffect(() => {
     document.body.classList.add("sheet-open");
-    return () => document.body.classList.remove("sheet-open");
+    const opener = document.activeElement as HTMLElement | null;
+    panelRef.current?.focus();
+
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") closeRef.current();
+    };
+    document.addEventListener("keydown", onKey);
+
+    return () => {
+      document.body.classList.remove("sheet-open");
+      document.removeEventListener("keydown", onKey);
+      opener?.focus();
+    };
   }, []);
 
   return (
     <div class="fixed inset-0 z-40 flex items-end justify-center sm:items-center">
       <div class="absolute inset-0 bg-black/60" onClick={onClose} />
-      <div class="relative max-h-[85dvh] w-full overflow-y-auto rounded-t-3xl border border-b-0 border-line bg-panel px-5 pb-6 pt-4 shadow-2xl safe-bottom sm:max-w-md sm:rounded-3xl sm:border-b">
+      <div
+        ref={panelRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        tabindex={-1}
+        class="relative max-h-[85dvh] w-full overflow-y-auto rounded-t-3xl border border-b-0 border-line bg-panel px-5 pb-6 pt-4 shadow-2xl safe-bottom sm:max-w-md sm:rounded-3xl sm:border-b focus:outline-none"
+      >
         <div class="mb-4 flex items-center justify-between">
-          <h2 class="text-base font-semibold">{title}</h2>
+          <h2 id={titleId} class="text-base font-semibold">
+            {title}
+          </h2>
           <button
             type="button"
             aria-label="Close"
