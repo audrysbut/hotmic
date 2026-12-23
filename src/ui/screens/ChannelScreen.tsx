@@ -1,4 +1,10 @@
-import { channelCode, isHost, participants, sheet } from "../../state/store";
+import {
+  channelCode,
+  isHost,
+  participants,
+  sheet,
+  signalingDown,
+} from "../../state/store";
 import { useWakeLock } from "../hooks/useWakeLock";
 import { ControlBar } from "../components/ControlBar";
 import { ParticipantTile } from "../components/ParticipantTile";
@@ -31,6 +37,12 @@ export function ChannelScreen() {
           <ShareIcon size={15} />
         </button>
       </header>
+
+      {signalingDown.value && (
+        <div class="border-b border-amber-500/40 bg-amber-500/15 px-4 py-2 text-center text-xs font-medium text-amber-300">
+          Reconnecting to signaling — your channel may be briefly unreachable.
+        </div>
+      )}
 
       <main class="flex-1 px-4 py-4">
         <div class="mb-3 flex items-center justify-between text-[11px] font-medium uppercase tracking-widest text-slate-500">

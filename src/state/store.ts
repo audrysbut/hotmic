@@ -64,6 +64,8 @@ export const toasts = signal<Toast[]>([]);
 export const sheet = signal<Sheet>("none");
 export const audioBlocked = signal(false);
 export const prefillCode = signal("");
+/** True while the PeerJS signaling socket is down (host may be unreachable). */
+export const signalingDown = signal(false);
 
 export const participants = computed<Participant[]>(() =>
   Object.values(roster.value),
@@ -147,6 +149,7 @@ export function resetSession(): void {
   micLevel.value = 0;
   sheet.value = "none";
   errorMsg.value = null;
+  signalingDown.value = false;
 }
 
 /* Persist master volume whenever it changes. */
