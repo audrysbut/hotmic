@@ -2,6 +2,7 @@ import type { Peer } from "peerjs";
 import {
   addParticipant,
   channelCode,
+  clearSession,
   errorMsg,
   inputId,
   isHost,
@@ -10,9 +11,11 @@ import {
   rememberName,
   resetSession,
   roster,
+  saveSession,
   selfId,
   selfName,
   setParticipantMuted,
+  setParticipantOnline,
   setInputDevice,
   signalingDown,
   phase,
@@ -20,7 +23,7 @@ import {
 } from "./state/store";
 import { createPeer } from "./net/peerClient";
 import { setupHost, broadcast } from "./net/channelHost";
-import { setupMember, connectToHost } from "./net/channelMember";
+import { setupMember, connectToHost, reconnectToHost } from "./net/channelMember";
 import { type SessionContext } from "./net/protocol";
 import {
   acquireLocalStream,
@@ -64,11 +67,18 @@ let lastAttempt: { mode: "create" | "join"; code: string; name: string } | null 
 
 /* ------------------------------------------------------------- lifecycle */
 
-export async function createChannel(name: string): Promise<void> {
+/**
+ * Create a channel. `fixedCode` restores a previous channel after a refresh —
+ * the code is reused so existing invite links keep working.
+ */
+export async function createChannel(
+  name: string,
+  fixedCode?: string,
+): Promise<void> {
   const trimmed = name.trim();
   if (!trimmed) return;
   rememberName(trimmed);
-  lastAttempt = { mode: "create", code: "", name: trimmed };
+  lastAttempt = { mode: "create", code: fixedCode ?? "", name: trimmed };
   errorMsg.value = null;
   phase.value = "requesting-mic";
   await resumeAudioContext();
@@ -89,16 +99,33 @@ export async function createChannel(name: string): Promise<void> {
 
   phase.value = "connecting";
   let peer: Peer | null = null;
-  for (let attempt = 0; attempt < 5 && !peer; attempt++) {
-    const code = generateCode();
+  if (fixedCode) {
     try {
-      peer = await createPeer(code);
-      channelCode.value = code;
+      peer = await createPeer(fixedCode);
+      channelCode.value = fixedCode;
     } catch (err) {
       const type = (err as { type?: string }).type ?? "unknown";
-      if (type === "unavailable-id") continue; // code collision — retry
-      fail(describePeerError(type));
+      if (type === "unavailable-id") {
+        // Another instance holds the old code — don't offer this session again.
+        clearSession();
+        fail("Couldn't restore your channel — that code is already in use.");
+      } else {
+        fail(describePeerError(type));
+      }
       return;
+    }
+  } else {
+    for (let attempt = 0; attempt < 5 && !peer; attempt++) {
+      const code = generateCode();
+      try {
+        peer = await createPeer(code);
+        channelCode.value = code;
+      } catch (err) {
+        const type = (err as { type?: string }).type ?? "unknown";
+        if (type === "unavailable-id") continue; // code collision — retry
+        fail(describePeerError(type));
+        return;
+      }
     }
   }
   if (!peer) {
@@ -118,6 +145,7 @@ export async function createChannel(name: string): Promise<void> {
   initCallManager(peer, stream);
   addParticipant({ id: peer.id, name: trimmed, muted: false });
   phase.value = "connected";
+  saveSession({ mode: "host", code: channelCode.value, name: trimmed });
 }
 
 export async function joinChannel(rawCode: string, name: string): Promise<void> {
@@ -152,6 +180,7 @@ export async function joinChannel(rawCode: string, name: string): Promise<void> 
 
 export function leaveChannel(): void {
   teardown();
+  clearSession();
   resetSession();
   phase.value = "idle";
 }
@@ -163,8 +192,11 @@ export function retryLastAttempt(): void {
     leaveChannel();
     return;
   }
-  if (attempt.mode === "create") void createChannel(attempt.name);
-  else void joinChannel(attempt.code, attempt.name);
+  if (attempt.mode === "create") {
+    void createChannel(attempt.name, attempt.code || undefined);
+  } else {
+    void joinChannel(attempt.code, attempt.name);
+  }
 }
 
 /* --------------------------------------------------------------- actions */
@@ -239,6 +271,7 @@ async function beginJoin(
     clearJoinTimer();
     joinAttempts = 0;
     pendingJoin = null;
+    saveSession({ mode: "join", code, name });
     if (phase.value === "connecting") phase.value = "connected";
   };
 
@@ -362,6 +395,7 @@ function tryReconnect(peer: Peer): void {
  * Safety net: PeerJS only reconnects when its socket emits `disconnected`.
  * This catches missed events (sleep/wake churn, aborted sockets) — as long as
  * `peer.disconnected` is set, we keep re-registering the channel code.
+ * Members additionally re-probe a host marked offline (e.g. after a refresh).
  */
 function startWatchdog(peer: Peer): void {
   stopWatchdog();
@@ -374,6 +408,35 @@ function startWatchdog(peer: Peer): void {
       logger.warn("watchdog: signaling down — re-registering");
       signalingDown.value = true;
       tryReconnect(peer);
+    }
+
+    // Member side: the host went offline (refresh/crash) — re-probe until
+    // it restores, then `hello` rebuilds the roster and media both ways.
+    if (
+      phase.value === "connected" &&
+      !isHost.value &&
+      ctx &&
+      !peer.disconnected
+    ) {
+      const hostId = channelCode.value;
+      const host = roster.value[hostId];
+      if (host && host.online === false) {
+        const conn = ctx.conns.get(hostId);
+        if (conn?.open) {
+          setParticipantOnline(hostId, true);
+        } else {
+          if (conn) {
+            try {
+              conn.close();
+            } catch {
+              /* ignore */
+            }
+            ctx.conns.delete(hostId);
+          }
+          logger.info("watchdog: probing host", hostId);
+          reconnectToHost(ctx, hostId, selfName.value);
+        }
+      }
     }
   }, WATCHDOG_MS);
 }

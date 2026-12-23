@@ -48,6 +48,10 @@ export function syncCall(id: string): void {
 
 function placeCall(id: string): void {
   if (disposed || !peer || !localStream) return;
+  // Don't call participants we know are currently offline (e.g. a host
+  // that refreshed) — the session watchdog re-syncs when they're back.
+  const known = roster.value[id];
+  if (known && known.online === false) return;
   const stale = calls.get(id);
   if (stale) {
     try {
@@ -103,7 +107,9 @@ function scheduleRetry(id: string): void {
   if (disposed || retryTimers.has(id)) return;
   const timer = window.setTimeout(() => {
     retryTimers.delete(id);
-    if (disposed || !roster.value[id]) return;
+    if (disposed) return;
+    const known = roster.value[id];
+    if (!known || known.online === false) return;
     if (shouldInitiate(id)) placeCall(id);
   }, RETRY_MS);
   retryTimers.set(id, timer);

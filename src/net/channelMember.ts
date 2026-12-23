@@ -7,11 +7,13 @@ import {
 } from "./protocol";
 import {
   addParticipant,
+  channelCode,
   removeParticipant,
   roster,
   selfId,
   selfName,
   setParticipantMuted,
+  setParticipantOnline,
 } from "../state/store";
 import { syncCall } from "../audio/callManager";
 import { logger } from "../lib/logger";
@@ -69,14 +71,22 @@ function bindMemberConnection(
 ): void {
   const id = conn.peer;
   const existing = ctx.conns.get(id);
-  if (existing && existing !== conn && existing.open) {
-    // Duplicate path to the same peer — keep the established one.
+  if (existing && existing !== conn) {
+    if (existing.open) {
+      // Duplicate path to the same peer — keep the established one.
+      try {
+        conn.close();
+      } catch {
+        /* ignore */
+      }
+      return;
+    }
+    // Stale half-open attempt — replace it.
     try {
-      conn.close();
+      existing.close();
     } catch {
       /* ignore */
     }
-    return;
   }
 
   ctx.conns.set(id, conn);
@@ -90,8 +100,41 @@ function bindMemberConnection(
 
 function dropConnection(ctx: SessionContext, conn: DataConnection): void {
   if (ctx.conns.get(conn.peer) === conn) ctx.conns.delete(conn.peer);
-  // Local detection — no `left` broadcast needed, everyone has every pair.
-  removeParticipant(conn.peer);
+  if (conn.peer === channelCode.value) {
+    // The host dropped (refresh/crash/sleep). Keep it in the roster as
+    // offline — the session watchdog re-probes and reconnects when it's back.
+    setParticipantOnline(conn.peer, false);
+  } else {
+    // Local detection — no `left` broadcast needed, everyone has every pair.
+    removeParticipant(conn.peer);
+  }
+}
+
+/**
+ * Re-establish the connection to the host after it went offline (e.g. the
+ * host refreshed and restored the same channel code). On open we announce
+ * ourselves with `hello` so the restored host rebuilds its roster and media.
+ */
+export function reconnectToHost(
+  ctx: SessionContext,
+  hostId: string,
+  name: string,
+): void {
+  if (ctx.conns.has(hostId)) return;
+  const conn = ctx.peer.connect(hostId, {
+    metadata: connectionMetadata(name),
+    reliable: true,
+  });
+  bindMemberConnection(ctx, conn);
+  conn.on("open", () => {
+    setParticipantOnline(hostId, true);
+    try {
+      conn.send({ type: "hello", id: selfId.value, name });
+    } catch (err) {
+      logger.warn("hello after reconnect failed", err);
+    }
+    syncCall(hostId);
+  });
 }
 
 /** Existing member → connect to a newcomer. */

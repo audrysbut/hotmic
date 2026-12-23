@@ -1,5 +1,5 @@
 import { signal, computed, effect } from "@preact/signals";
-import type { Participant, Phase, Sheet, Toast } from "./types";
+import type { Participant, Phase, SavedSession, Sheet, Toast } from "./types";
 
 const LS = {
   name: "hotmic.name",
@@ -66,6 +66,8 @@ export const audioBlocked = signal(false);
 export const prefillCode = signal("");
 /** True while the PeerJS signaling socket is down (host may be unreachable). */
 export const signalingDown = signal(false);
+/** Session found on load (survived a refresh) — offer it back before home. */
+export const pendingRestore = signal<SavedSession | null>(null);
 
 export const participants = computed<Participant[]>(() =>
   Object.values(roster.value),
@@ -124,6 +126,50 @@ export function setParticipantMuted(id: string, m: boolean): void {
   roster.value = { ...roster.value, [id]: { ...cur, muted: m } };
 }
 
+export function setParticipantOnline(id: string, online: boolean): void {
+  const cur = roster.value[id];
+  if (!cur || (cur.online ?? true) === online) return;
+  roster.value = { ...roster.value, [id]: { ...cur, online } };
+}
+
+/* ------------------------------------------- session survival (refresh) */
+
+const SS_KEY = "hotmic.session";
+
+export function saveSession(s: SavedSession): void {
+  try {
+    sessionStorage.setItem(SS_KEY, JSON.stringify(s));
+  } catch {
+    /* private mode etc. */
+  }
+}
+
+export function readSession(): SavedSession | null {
+  try {
+    const raw = sessionStorage.getItem(SS_KEY);
+    if (!raw) return null;
+    const s = JSON.parse(raw) as Partial<SavedSession>;
+    if (
+      (s.mode === "host" || s.mode === "join") &&
+      typeof s.code === "string" &&
+      typeof s.name === "string"
+    ) {
+      return s as SavedSession;
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+export function clearSession(): void {
+  try {
+    sessionStorage.removeItem(SS_KEY);
+  } catch {
+    /* ignore */
+  }
+}
+
 export function setSpeaking(id: string, on: boolean): void {
   if ((speaking.value[id] ?? false) === on) return;
   speaking.value = { ...speaking.value, [id]: on };
@@ -150,6 +196,7 @@ export function resetSession(): void {
   sheet.value = "none";
   errorMsg.value = null;
   signalingDown.value = false;
+  pendingRestore.value = null;
 }
 
 /* Persist master volume whenever it changes. */
