@@ -36,14 +36,64 @@ export type Message =
   | { type: "mute"; id: string; muted: boolean }
   | { type: "hello"; id: string; name: string };
 
-const TYPES = new Set(["join", "welcome", "joined", "mute", "hello"]);
+/** Matches the UI's maxlength — keeps untrusted peers from bloating the roster. */
+const MAX_NAME_LENGTH = 24;
 
+function isRecord(raw: unknown): raw is Record<string, unknown> {
+  return typeof raw === "object" && raw !== null;
+}
+
+/** Non-empty, trimmed, bounded display name — or null when unusable. */
+function cleanName(raw: unknown): string | null {
+  if (typeof raw !== "string") return null;
+  const name = raw.trim().slice(0, MAX_NAME_LENGTH);
+  return name.length > 0 ? name : null;
+}
+
+function toMember(raw: unknown): MemberInfo | null {
+  if (!isRecord(raw) || typeof raw.id !== "string" || typeof raw.muted !== "boolean") {
+    return null;
+  }
+  const name = cleanName(raw.name);
+  return name === null ? null : { id: raw.id, name, muted: raw.muted };
+}
+
+/**
+ * Validate and rebuild an inbound control message from untrusted bytes.
+ * Fields are whitelisted per type (never cast through), malformed payloads
+ * are dropped; a `welcome` keeps whatever members survived validation so one
+ * bad entry can't break the join.
+ */
 export function parseMessage(raw: unknown): Message | null {
-  if (typeof raw !== "object" || raw === null) return null;
-  const type = (raw as { type?: unknown }).type;
-  return typeof type === "string" && TYPES.has(type)
-    ? (raw as Message)
-    : null;
+  if (!isRecord(raw)) return null;
+  switch (raw.type) {
+    case "join": {
+      const name = cleanName(raw.name);
+      return name === null ? null : { type: "join", name };
+    }
+    case "welcome": {
+      if (!Array.isArray(raw.members)) return null;
+      const members = raw.members
+        .map(toMember)
+        .filter((m): m is MemberInfo => m !== null);
+      return { type: "welcome", members };
+    }
+    case "joined": {
+      const member = toMember(raw.member);
+      return member === null ? null : { type: "joined", member };
+    }
+    case "mute":
+      return typeof raw.id === "string" && typeof raw.muted === "boolean"
+        ? { type: "mute", id: raw.id, muted: raw.muted }
+        : null;
+    case "hello": {
+      const name = cleanName(raw.name);
+      if (typeof raw.id !== "string" || name === null) return null;
+      return { type: "hello", id: raw.id, name };
+    }
+    default:
+      return null;
+  }
 }
 
 export function connectionMetadata(name: string): Record<string, unknown> {

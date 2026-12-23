@@ -1,11 +1,9 @@
-import { Peer } from "peerjs";
+import { Peer, type PeerError, type PeerErrorType, type PeerOptions } from "peerjs";
 import { logger } from "../lib/logger";
 
-type PeerCtorOptions = NonNullable<ConstructorParameters<typeof Peer>[1]>;
-
-function baseOptions(): PeerCtorOptions {
-  const ice = import.meta.env.VITE_ICE_URLS as string | undefined;
-  const options: Record<string, unknown> = { debug: 1 };
+function baseOptions(): PeerOptions {
+  const ice: string | undefined = import.meta.env.VITE_ICE_URLS;
+  const options: PeerOptions = { debug: 1 };
   if (ice) {
     options.config = {
       iceServers: ice
@@ -15,7 +13,7 @@ function baseOptions(): PeerCtorOptions {
         .map((urls) => ({ urls })),
     };
   }
-  return options as PeerCtorOptions;
+  return options;
 }
 
 /**
@@ -32,7 +30,7 @@ export function createPeer(id?: string): Promise<Peer> {
       logger.info("peer open", peer.id);
       resolve(peer);
     };
-    const onError = (err: { type?: string }) => {
+    const onError = (err: PeerError<`${PeerErrorType}`>) => {
       peer.off("open", onOpen);
       try {
         peer.destroy();

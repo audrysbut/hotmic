@@ -1,7 +1,7 @@
 import { useState } from "preact/hooks";
 import { prefillCode, selfName } from "../../state/store";
 import { createChannel, joinChannel } from "../../session";
-import { isValidCode, normalizeCode, CODE_LENGTH } from "../../net/codes";
+import { isValidCode, CODE_LENGTH } from "../../net/codes";
 import { NamePrompt } from "../components/NamePrompt";
 import { ChannelCodeField } from "../components/ChannelCodeField";
 import { HotMicLogo } from "../components/icons";

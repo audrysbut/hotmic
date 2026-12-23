@@ -1,4 +1,4 @@
-import type { Peer } from "peerjs";
+import type { Peer, PeerError, PeerErrorType } from "peerjs";
 import {
   addParticipant,
   channelCode,
@@ -419,8 +419,8 @@ function stopWatchdog(): void {
   }
 }
 
-function onPeerError(err: unknown): void {
-  const type = peerErrorType(err);
+function onPeerError(err: PeerError<`${PeerErrorType}`>): void {
+  const type = err.type;
   logger.warn("peer error", type);
 
   if (phase.value === "connecting") {

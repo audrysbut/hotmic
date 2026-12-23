@@ -16,7 +16,7 @@ import { fileURLToPath } from "node:url";
 function crc32(buf: Uint8Array): number {
   let c = 0xffffffff;
   for (let i = 0; i < buf.length; i++) {
-    c ^= buf[i];
+    c ^= buf[i] ?? 0;
     for (let k = 0; k < 8; k++) c = (c >>> 1) ^ (0xedb88320 & -(c & 1));
   }
   return (c ^ 0xffffffff) >>> 0;
@@ -80,10 +80,10 @@ class Canvas {
     const i = (y * this.w + x) * 4;
     const d = this.data;
     const inv = 1 - a;
-    d[i] = Math.round(rgb[0] * a + d[i] * inv);
-    d[i + 1] = Math.round(rgb[1] * a + d[i + 1] * inv);
-    d[i + 2] = Math.round(rgb[2] * a + d[i + 2] * inv);
-    d[i + 3] = Math.round(255 * a + d[i + 3] * inv);
+    d[i] = Math.round(rgb[0] * a + (d[i] ?? 0) * inv);
+    d[i + 1] = Math.round(rgb[1] * a + (d[i + 1] ?? 0) * inv);
+    d[i + 2] = Math.round(rgb[2] * a + (d[i + 2] ?? 0) * inv);
+    d[i + 3] = Math.round(255 * a + (d[i + 3] ?? 0) * inv);
   }
 
   fillGradient(top: RGB, bottom: RGB): void {
@@ -112,10 +112,10 @@ class Canvas {
         for (let sy = 0; sy < factor; sy++) {
           for (let sx = 0; sx < factor; sx++) {
             const i = ((y * factor + sy) * this.w + x * factor + sx) * 4;
-            r += this.data[i];
-            g += this.data[i + 1];
-            b += this.data[i + 2];
-            a += this.data[i + 3];
+            r += this.data[i] ?? 0;
+            g += this.data[i + 1] ?? 0;
+            b += this.data[i + 2] ?? 0;
+            a += this.data[i + 3] ?? 0;
           }
         }
         const o = (y * size + x) * 4;
@@ -273,8 +273,9 @@ function drawText(
     const glyph = FONT[ch];
     if (!glyph) continue;
     for (let row = 0; row < glyph.length; row++) {
-      for (let col = 0; col < glyph[row].length; col++) {
-        if (glyph[row][col] === "#") {
+      const line = glyph[row] ?? "";
+      for (let col = 0; col < line.length; col++) {
+        if (line[col] === "#") {
           fillRect(c, cursor + col * s, y + row * s, s, s, rgb);
         }
       }

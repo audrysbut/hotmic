@@ -109,7 +109,7 @@ function ensureControlConnection(ctx: SessionContext, id: string): void {
 
 function handleMemberData(
   ctx: SessionContext,
-  conn: DataConnection,
+  _conn: DataConnection,
   raw: unknown,
 ): void {
   const msg = parseMessage(raw);
