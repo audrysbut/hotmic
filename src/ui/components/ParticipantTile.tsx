@@ -1,0 +1,42 @@
+import type { Participant } from "../../state/types";
+import { selfId, speaking } from "../../state/store";
+import { SpeakingRing } from "./SpeakingRing";
+import { MicOffIcon } from "./icons";
+
+export function ParticipantTile({ p }: { p: Participant }) {
+  const isSelf = p.id === selfId.value;
+  const talking = speaking.value[p.id] ?? false;
+  const initials =
+    p.name
+      .trim()
+      .split(/\s+/)
+      .slice(0, 2)
+      .map((w) => w[0]?.toUpperCase() ?? "")
+      .join("") || "?";
+
+  const status = p.muted ? "muted" : talking ? "speaking" : "listening";
+
+  return (
+    <div class="flex flex-col items-center gap-2 rounded-2xl border border-line bg-panel p-4">
+      <div class="relative">
+        <SpeakingRing active={talking && !p.muted}>{initials}</SpeakingRing>
+        {p.muted && (
+          <span class="absolute -bottom-1 -right-1 grid h-7 w-7 place-items-center rounded-full border-2 border-panel bg-danger text-white">
+            <MicOffIcon size={14} />
+          </span>
+        )}
+      </div>
+      <span class="max-w-full truncate text-sm font-medium">
+        {isSelf ? `${p.name} (you)` : p.name}
+      </span>
+      <span
+        class={[
+          "text-[11px] font-medium uppercase tracking-wide",
+          p.muted ? "text-danger" : talking ? "text-accent" : "text-slate-500",
+        ].join(" ")}
+      >
+        {status}
+      </span>
+    </div>
+  );
+}

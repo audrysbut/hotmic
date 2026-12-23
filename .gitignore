@@ -1,3 +1,7 @@
+# Test artifacts
+.playwright-mcp/
+*.screen.png
+
 # Dependencies
 node_modules/
 

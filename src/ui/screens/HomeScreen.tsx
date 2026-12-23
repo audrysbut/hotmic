@@ -1,0 +1,94 @@
+import { useState } from "preact/hooks";
+import { prefillCode, selfName } from "../../state/store";
+import { createChannel, joinChannel } from "../../session";
+import { isValidCode, normalizeCode, CODE_LENGTH } from "../../net/codes";
+import { NamePrompt } from "../components/NamePrompt";
+import { ChannelCodeField } from "../components/ChannelCodeField";
+import { HotMicLogo } from "../components/icons";
+
+export function HomeScreen() {
+  const [name, setName] = useState(selfName.value);
+  const [code, setCode] = useState(prefillCode.value);
+  const [error, setError] = useState<string | null>(null);
+
+  const nameOk = name.trim().length > 0;
+
+  const onCreate = () => {
+    if (!nameOk) return;
+    void createChannel(name);
+  };
+
+  const onJoin = () => {
+    if (!nameOk) return;
+    if (!isValidCode(code)) {
+      setError(`Enter the ${CODE_LENGTH}-character channel code.`);
+      return;
+    }
+    void joinChannel(code, name);
+  };
+
+  return (
+    <div class="flex min-h-dvh flex-col items-center justify-center px-5 py-10">
+      <div class="w-full max-w-sm">
+        <div class="mb-6 flex flex-col items-center gap-3 text-center">
+          <HotMicLogo size={72} />
+          <div>
+            <h1 class="text-2xl font-bold tracking-tight">HotMic</h1>
+            <p class="text-sm text-slate-400">
+              P2P squad voice — create, share, talk.
+            </p>
+          </div>
+        </div>
+
+        <div class="space-y-4 rounded-3xl border border-line bg-panel p-5 shadow-2xl">
+          <NamePrompt
+            value={name}
+            onInput={(v) => {
+              setName(v);
+              setError(null);
+            }}
+          />
+
+          <button
+            type="button"
+            disabled={!nameOk}
+            onClick={onCreate}
+            class="w-full rounded-xl bg-accent px-4 py-3.5 text-base font-semibold text-surface active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-40"
+          >
+            Create channel
+          </button>
+
+          <div class="flex items-center gap-3 text-[11px] font-medium uppercase tracking-widest text-slate-500">
+            <div class="h-px flex-1 bg-line" />
+            or join
+            <div class="h-px flex-1 bg-line" />
+          </div>
+
+          <ChannelCodeField
+            value={code}
+            onInput={(v) => {
+              setCode(v);
+              setError(null);
+            }}
+            error={error}
+          />
+
+          <button
+            type="button"
+            disabled={!nameOk}
+            onClick={onJoin}
+            class="w-full rounded-xl border border-accent/60 bg-accent/10 px-4 py-3.5 text-base font-semibold text-accent active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-40"
+          >
+            Join channel
+          </button>
+        </div>
+
+        <p class="mt-5 text-center text-xs leading-relaxed text-slate-500">
+          Voice flows directly between players — no server stores anything.
+          <br />
+          Best in Chrome, Edge or Safari 18.4+.
+        </p>
+      </div>
+    </div>
+  );
+}

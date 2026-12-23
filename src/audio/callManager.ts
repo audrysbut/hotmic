@@ -1,0 +1,203 @@
+import type { MediaConnection, Peer } from "peerjs";
+import { attachRemote, detachRemote } from "./playback";
+import { VoiceActivityMonitor } from "./voiceActivity";
+import { roster, setSpeaking } from "../state/store";
+import { APP, PROTO_VERSION } from "../net/protocol";
+import { logger } from "../lib/logger";
+
+/**
+ * Full-mesh media management.
+ *
+ * Exactly one MediaConnection per pair: the lexicographically smaller peer id
+ * initiates, the other answers. Incoming calls without our metadata handshake
+ * are rejected (stray WebRTC on the shared public broker).
+ */
+const calls = new Map<string, MediaConnection>();
+const monitors = new Map<string, VoiceActivityMonitor>();
+const retryTimers = new Map<string, number>();
+
+let peer: Peer | null = null;
+let localStream: MediaStream | null = null;
+let myId = "";
+let disposed = true;
+
+const RETRY_MS = 2000;
+
+export function initCallManager(p: Peer, stream: MediaStream): void {
+  peer = p;
+  localStream = stream;
+  myId = p.id;
+  disposed = false;
+  p.on("call", onIncomingCall);
+}
+
+function shouldInitiate(remoteId: string): boolean {
+  return myId < remoteId;
+}
+
+/** Bring the media connection with `id` to the desired state (idempotent). */
+export function syncCall(id: string): void {
+  if (disposed || !peer || id === myId) return;
+  const existing = calls.get(id);
+  if (existing) {
+    if (existing.open) return;
+    calls.delete(id);
+  }
+  if (shouldInitiate(id)) placeCall(id);
+}
+
+function placeCall(id: string): void {
+  if (disposed || !peer || !localStream) return;
+  const stale = calls.get(id);
+  if (stale) {
+    try {
+      stale.close();
+    } catch {
+      /* ignore */
+    }
+    calls.delete(id);
+  }
+
+  let call: MediaConnection | undefined;
+  try {
+    call = peer.call(id, localStream, {
+      metadata: { app: APP, v: PROTO_VERSION },
+    });
+  } catch (err) {
+    logger.warn("peer.call failed", id, err);
+    scheduleRetry(id);
+    return;
+  }
+  if (!call) {
+    // Peer unreachable right now (roster may be stale) — retry while known.
+    scheduleRetry(id);
+    return;
+  }
+  bindCall(call);
+}
+
+function bindCall(call: MediaConnection): void {
+  const id = call.peer;
+  calls.set(id, call);
+
+  call.on("stream", (stream) => {
+    attachRemote(id, stream);
+    startMonitor(id, stream);
+  });
+  call.on("close", () => onCallDead(id, call));
+  call.on("error", (err: unknown) => {
+    logger.warn("media call error", id, err);
+    onCallDead(id, call);
+  });
+}
+
+function onCallDead(id: string, call: MediaConnection): void {
+  if (calls.get(id) !== call) return;
+  calls.delete(id);
+  detachRemote(id);
+  stopMonitor(id);
+  if (!disposed && roster.value[id] && shouldInitiate(id)) scheduleRetry(id);
+}
+
+function scheduleRetry(id: string): void {
+  if (disposed || retryTimers.has(id)) return;
+  const timer = window.setTimeout(() => {
+    retryTimers.delete(id);
+    if (disposed || !roster.value[id]) return;
+    if (shouldInitiate(id)) placeCall(id);
+  }, RETRY_MS);
+  retryTimers.set(id, timer);
+}
+
+function onIncomingCall(call: MediaConnection): void {
+  const meta = call.metadata as { app?: unknown } | undefined;
+  if (meta?.app !== APP) {
+    logger.warn("rejected stray media call from", call.peer);
+    try {
+      call.close();
+    } catch {
+      /* ignore */
+    }
+    return;
+  }
+
+  const id = call.peer;
+  const existing = calls.get(id);
+  if (existing) {
+    if (existing.open) {
+      // Duplicate — keep the established one.
+      try {
+        call.close();
+      } catch {
+        /* ignore */
+      }
+      return;
+    }
+    try {
+      existing.close();
+    } catch {
+      /* ignore */
+    }
+    calls.delete(id);
+  }
+
+  bindCall(call);
+  if (localStream) call.answer(localStream);
+  else call.answer();
+}
+
+function startMonitor(id: string, stream: MediaStream): void {
+  stopMonitor(id);
+  const monitor = new VoiceActivityMonitor(
+    stream,
+    (on) => setSpeaking(id, on),
+  );
+  monitor.start();
+  monitors.set(id, monitor);
+}
+
+function stopMonitor(id: string): void {
+  const m = monitors.get(id);
+  if (m) {
+    m.stop();
+    monitors.delete(id);
+  }
+  setSpeaking(id, false);
+}
+
+/** Swap the outgoing microphone track without renegotiating (device switch). */
+export function replaceLocalStream(stream: MediaStream): void {
+  localStream = stream;
+  const track = stream.getAudioTracks()[0];
+  if (!track) return;
+  for (const call of calls.values()) {
+    const pc = call.peerConnection;
+    if (!pc) continue;
+    for (const sender of pc.getSenders()) {
+      if (sender.track?.kind === "audio") {
+        void sender.replaceTrack(track).catch((err: unknown) => {
+          logger.warn("replaceTrack failed", err);
+        });
+      }
+    }
+  }
+}
+
+export function teardownCallManager(): void {
+  disposed = true;
+  for (const timer of retryTimers.values()) window.clearTimeout(timer);
+  retryTimers.clear();
+  for (const m of monitors.values()) m.stop();
+  monitors.clear();
+  for (const call of calls.values()) {
+    try {
+      call.close();
+    } catch {
+      /* ignore */
+    }
+  }
+  calls.clear();
+  peer = null;
+  localStream = null;
+  myId = "";
+}
