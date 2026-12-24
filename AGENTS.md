@@ -135,6 +135,12 @@ bun run adb                      # → shell inside the container
 - **After cutting a GitHub release**, regenerate the README's install QR
   (`bun run qr <apk-download-url>` → `.github/release-qr.svg`) so it
   always points at the newest asset.
+- **Release assets must be built with `bun run android:build:release`** —
+  that buildType loads the deployed site (`https://audrysbut.github.io/hotmic/`)
+  and is signed with the debug keystore, so `pm install -r` upgrades
+  debug ↔ release seamlessly. NEVER attach `android:build` (debug) output to
+  a release: it points at the LAN dev server and loads nothing outside your
+  network.
 
 ## Architecture (non-obvious from filenames)
 

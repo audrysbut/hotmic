@@ -19,6 +19,7 @@
     "icons": "bun run --filter @hotmic/web icons",
     "qr": "bun run --filter @hotmic/web qr",
     "android:build": "bun run --filter @hotmic/android build",
+    "android:build:release": "bun run --filter @hotmic/android build:release",
     "android:install": "bash apps/android/scripts/install.sh",
     "adb": "docker exec -it hotmic-adb bash"
   },

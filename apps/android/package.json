@@ -5,6 +5,7 @@
   "description": "HotMic Android shell (WebView + native speaker/background-call support)",
   "scripts": {
     "build": "bash scripts/build.sh",
+    "build:release": "bash scripts/build.sh release",
     "wrapper": "bash scripts/wrapper.sh"
   }
 }

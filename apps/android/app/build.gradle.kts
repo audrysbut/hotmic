@@ -35,6 +35,11 @@ android {
         release {
             buildConfigField("String", "WEB_URL", "\"$pagesUrl\"")
             manifestPlaceholders["usesCleartext"] = "false"
+            // Signed with the SAME debug keystore so `pm install -r` upgrades
+            // debug ↔ release seamlessly (key persists in the
+            // hotmic-android-home volume) — release assets are sideloaded,
+            // never played on a store, so a store key isn't needed.
+            signingConfig = signingConfigs.getByName("debug")
         }
     }
 
