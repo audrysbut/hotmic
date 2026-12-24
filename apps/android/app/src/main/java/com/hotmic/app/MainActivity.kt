@@ -8,8 +8,10 @@ import android.content.pm.PackageManager
 import android.net.http.SslError
 import android.os.Build
 import android.os.Bundle
+import android.view.ViewGroup
 import android.view.WindowInsets
 import android.webkit.JavascriptInterface
+import android.widget.FrameLayout
 import android.webkit.PermissionRequest
 import android.webkit.SslErrorHandler
 import android.webkit.WebChromeClient
@@ -37,16 +39,36 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        webView = WebView(this)
-        setContentView(webView)
+        // Deterministic edge-to-edge: opt in ourselves (Android 15 enforces
+        // it for targetSdk 35 anyway) so system-bar insets always reach us.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            window.setDecorFitsSystemWindows(false)
+        }
 
-        // targetSdk 35 forces edge-to-edge on Android 15+ — keep the page
-        // clear of the status/nav bars without pulling in androidx.
-        webView.setOnApplyWindowInsetsListener { view, insets ->
-            val bars = insets.getInsets(WindowInsets.Type.systemBars())
-            view.setPadding(bars.left, bars.top, bars.right, bars.bottom)
+        webView = WebView(this)
+
+        // Pad a plain WRAPPER, not the WebView itself: Chromium's WebView
+        // consumes window insets internally and ignores fitsSystemWindows —
+        // padding the WebView directly left it full-screen [0,0][1080,1920]
+        // with the control bar sitting under the 3-button nav. Padding the
+        // wrapper shrinks the WebView, and including the IME type also keeps
+        // the page above the keyboard.
+        val wrapper = FrameLayout(this)
+        wrapper.setOnApplyWindowInsetsListener { view, insets ->
+            val pad = insets.getInsets(
+                WindowInsets.Type.systemBars() or WindowInsets.Type.ime(),
+            )
+            view.setPadding(pad.left, pad.top, pad.right, pad.bottom)
             insets
         }
+        wrapper.addView(
+            webView,
+            FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT,
+            ),
+        )
+        setContentView(wrapper)
 
         webView.settings.apply {
             javaScriptEnabled = true

@@ -30,7 +30,7 @@ Scan with your phone's camera, or open the link directly:
   <img src=".github/release-qr.svg" width="192" alt="QR code → HotMic v0.1.0 APK download" />
 </p>
 
-**[hotmic-v0.1.0.apk](https://github.com/audrysbut/hotmic/releases/download/v0.1.0/hotmic-v0.1.0.apk)**
+**[hotmic-v0.1.1.apk](https://github.com/audrysbut/hotmic/releases/download/v0.1.1/hotmic-v0.1.1.apk)**
 (24 MB — loads the deployed site above; sideload it. On Xiaomi/MIUI install
 via `pm install` instead of `adb install`, see AGENTS.md)
 
