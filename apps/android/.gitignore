@@ -1,0 +1,6 @@
+# Gradle / Android build state (everything regenerable lives here)
+build/
+.gradle/
+local.properties
+*.iml
+.idea/

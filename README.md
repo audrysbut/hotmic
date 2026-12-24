@@ -13,6 +13,10 @@ and the control plane is a full mesh, so the channel survives the host leaving.
 - **Device selection** — pick microphone (live input meter) and speaker
   (test sound; feature-detected, iOS 18.4+/Chrome)
 - **Per-participant + master volume**
+- **Speaker mode** — loudspeaker toggle in the call bar: native routing in
+  the Android app, `setSinkId` where the browser allows output selection
+- **Background call (Android app)** — foreground service keeps the call
+  alive with screen off; ongoing **Mute · Hang up** notification
 - **Mobile-first UI** — safe areas, thumb-zone controls, leave double-tap
   guard, iOS audio unlock, screen wake lock, PWA manifest + OG tags
 - **Reconnect resilience** — `peer.reconnect()` + roster re-announce on
@@ -25,14 +29,26 @@ bun install
 bun run dev          # http://localhost:4200 (exposed on the LAN)
 bun run dev:lan      # HTTPS on the LAN — needed for mic access from phones
 bun run typecheck    # tsc --noEmit
-bun run build        # production bundle → dist/
-bun run preview      # serve dist/ on :4200
-bun run icons        # regenerate public/*.png brand assets
+bun run build        # production bundle → apps/web/dist/
+bun run preview      # serve apps/web/dist/ on :4200
+bun run icons        # regenerate apps/web/public/*.png brand assets
+bun run test         # unit tests (bun test)
+bun run lint         # biome check (format + lint + import order)
 ```
+
+## Repository layout
+
+Bun workspace: `apps/web` is this site — every command above delegates to it
+via `bun run --filter @hotmic/web`. `apps/android` is a thin WebView shell
+around the same bundle (native speaker toggle + background call); it builds
+entirely in Docker — `bun run android:build` — no Android SDK on the host.
+Install it on a phone with `bun run android:install` (adb also runs in
+Docker — details in AGENTS.md).
+`packages/*` is reserved for tooling.
 
 ## Deploy
 
-GitHub Actions deploys `dist/` to GitHub Pages on every push to `main`
+GitHub Actions deploys `apps/web/dist/` to GitHub Pages on every push to `main`
 (`.github/workflows/deploy.yml`). One-time setup: **Settings → Pages →
 Source: GitHub Actions**.
 
