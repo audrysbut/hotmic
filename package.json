@@ -17,6 +17,7 @@
     "test": "bun test",
     "lint": "biome check .",
     "icons": "bun run --filter @hotmic/web icons",
+    "qr": "bun run --filter @hotmic/web qr",
     "android:build": "bun run --filter @hotmic/android build",
     "android:install": "bash apps/android/scripts/install.sh",
     "adb": "docker exec -it hotmic-adb bash"

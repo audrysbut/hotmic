@@ -22,6 +22,20 @@ and the control plane is a full mesh, so the channel survives the host leaving.
 - **Reconnect resilience** — `peer.reconnect()` + roster re-announce on
   transient network loss
 
+## Install — Android
+
+Scan with your phone's camera, or open the link directly:
+
+<p align="center">
+  <img src=".github/release-qr.svg" width="192" alt="QR code → HotMic v0.1.0 APK download" />
+</p>
+
+**[hotmic-v0.1.0-debug.apk](https://github.com/audrysbut/hotmic/releases/download/v0.1.0/hotmic-v0.1.0-debug.apk)**
+(25 MB, debug-signed — sideload it; on Xiaomi/MIUI install via `pm install`
+instead of `adb install`, see AGENTS.md)
+
+All releases: [github.com/audrysbut/hotmic/releases](https://github.com/audrysbut/hotmic/releases)
+
 ## Development (Bun)
 
 ```bash

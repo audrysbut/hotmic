@@ -132,6 +132,9 @@ bun run adb                      # → shell inside the container
   dev server (`https://192.168.1.189:4200`, self-signed — auto-accepted by
   the debug build); for a device that cannot reach the LAN, rebuild with
   `-Photmic.web.url=https://audrysbut.github.io/hotmic/`.
+- **After cutting a GitHub release**, regenerate the README's install QR
+  (`bun run qr <apk-download-url>` → `.github/release-qr.svg`) so it
+  always points at the newest asset.
 
 ## Architecture (non-obvious from filenames)
 
