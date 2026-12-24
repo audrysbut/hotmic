@@ -10,6 +10,10 @@
         "typescript": "^5.9.3",
       },
     },
+    "apps/android": {
+      "name": "@hotmic/android",
+      "version": "0.1.0",
+    },
     "apps/web": {
       "name": "@hotmic/web",
       "version": "0.1.0",
@@ -93,6 +97,8 @@
     "@biomejs/cli-win32-arm64": ["@biomejs/cli-win32-arm64@2.6.12", "", { "os": "win32", "cpu": "arm64" }, "sha512-1vENcqyuHk6T7BhHofv5WwEjqJe4l2GFYEsSuWdLPqeliWMuS4/DLJ7tE759KlVukKcX9W1+u22Wngfr/7w5lQ=="],
 
     "@biomejs/cli-win32-x64": ["@biomejs/cli-win32-x64@2.6.12", "", { "os": "win32", "cpu": "x64" }, "sha512-qhKrlRlhBo0gnkcWEgewBMBnq9Czv79vZvywR6PtVPO72KLdLF5pjsL+tOSSxXeCtHCCjObsEg+RLjF3L33sNw=="],
+
+    "@hotmic/android": ["@hotmic/android@workspace:apps/android"],
 
     "@hotmic/web": ["@hotmic/web@workspace:apps/web"],
 
