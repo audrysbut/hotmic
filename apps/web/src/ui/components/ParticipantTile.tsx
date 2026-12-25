@@ -116,7 +116,7 @@ export function ParticipantTile({ p, canKick, onKick }: Props) {
     <div
       class={[
         "relative flex flex-col items-center gap-2 rounded-2xl border border-line bg-panel transition-opacity",
-        hasVideo ? "overflow-hidden p-0" : "p-4",
+        hasVideo ? "h-full min-h-0 overflow-hidden p-0" : "p-4",
         online ? "" : "opacity-50",
       ].join(" ")}
     >
@@ -137,8 +137,8 @@ export function ParticipantTile({ p, canKick, onKick }: Props) {
       )}
 
       {hasVideo ? (
-        <div class="relative w-full">
-          <div class="aspect-video w-full bg-slate-950 sm:aspect-[4/3]">
+        <div class="relative flex h-full min-h-0 w-full flex-col">
+          <div class="relative min-h-0 flex-1 bg-slate-950">
             <VideoSurface
               stream={videoStream}
               muted={isSelf}
@@ -170,7 +170,7 @@ export function ParticipantTile({ p, canKick, onKick }: Props) {
           )}
 
           {/* Bottom name bar */}
-          <div class="flex items-center gap-2 bg-gradient-to-t from-black/75 via-black/30 to-transparent px-3 pb-2.5 pt-8">
+          <div class="absolute inset-x-0 bottom-0 flex items-center gap-2 bg-gradient-to-t from-black/75 via-black/30 to-transparent px-3 pb-2.5 pt-8">
             {p.muted && online && (
               <span class="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-danger text-white">
                 <MicOffIcon size={12} />
