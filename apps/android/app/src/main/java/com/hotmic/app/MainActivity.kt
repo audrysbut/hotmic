@@ -25,15 +25,15 @@ import org.json.JSONObject
  * The web bundle stays the single source of truth for the call — the exact
  * same code runs in desktop/mobile browsers — so Android↔Web and
  * Android↔Android interop with existing channels comes for free. Native
- * duties: mic permission for the WebView, the JS bridge (speaker mode now,
- * call state for the background service later), and window handling.
+ * duties: mic/camera permission for the WebView, the JS bridge (speaker mode
+ * now, call state for the background service later), and window handling.
  */
 class MainActivity : Activity() {
 
     private lateinit var webView: WebView
     private val speaker by lazy { SpeakerController(this) }
-    /** The WebView's mic request waiting on the Android permission dialog. */
-    private var pendingMicRequest: PermissionRequest? = null
+    /** The WebView's permission request waiting on Android permission dialogs. */
+    private var pendingWebPermission: PermissionRequest? = null
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -81,27 +81,39 @@ class MainActivity : Activity() {
 
         webView.webChromeClient = object : WebChromeClient() {
             override fun onPermissionRequest(request: PermissionRequest) {
-                // getUserMedia() inside the WebView needs BOTH grants: this
-                // web-level one, and the app's Android RECORD_AUDIO runtime
-                // permission (the WebView runs with our UID). Ask for the
-                // Android permission exactly when the page wants the mic.
+                // getUserMedia() inside the WebView needs BOTH grants: the
+                // web-level one, and the app's Android runtime permission(s)
+                // (the WebView runs with our UID). Ask for Android permission
+                // exactly when the page asks for mic/camera.
                 runOnUiThread {
-                    val mic = PermissionRequest.RESOURCE_AUDIO_CAPTURE
-                    if (!request.resources.contains(mic)) {
-                        request.deny() // camera etc. — HotMic never asks
+                    val wantsAudio =
+                        request.resources.contains(PermissionRequest.RESOURCE_AUDIO_CAPTURE)
+                    val wantsVideo =
+                        request.resources.contains(PermissionRequest.RESOURCE_VIDEO_CAPTURE)
+                    if (!wantsAudio && !wantsVideo) {
+                        request.deny()
                         return@runOnUiThread
                     }
-                    if (
-                        checkSelfPermission(Manifest.permission.RECORD_AUDIO) ==
+
+                    val needed = mutableListOf<String>()
+                    if (wantsAudio &&
+                        checkSelfPermission(Manifest.permission.RECORD_AUDIO) !=
                             PackageManager.PERMISSION_GRANTED
                     ) {
-                        request.grant(arrayOf(mic))
+                        needed.add(Manifest.permission.RECORD_AUDIO)
+                    }
+                    if (wantsVideo &&
+                        checkSelfPermission(Manifest.permission.CAMERA) !=
+                            PackageManager.PERMISSION_GRANTED
+                    ) {
+                        needed.add(Manifest.permission.CAMERA)
+                    }
+
+                    if (needed.isEmpty()) {
+                        grantWebPermissions(request)
                     } else {
-                        pendingMicRequest = request
-                        requestPermissions(
-                            arrayOf(Manifest.permission.RECORD_AUDIO),
-                            REQ_MIC,
-                        )
+                        pendingWebPermission = request
+                        requestPermissions(needed.toTypedArray(), REQ_MEDIA)
                     }
                 }
             }
@@ -147,6 +159,24 @@ class MainActivity : Activity() {
     @Suppress("DEPRECATION")
     override fun onBackPressed() {
         if (webView.canGoBack()) webView.goBack() else super.onBackPressed()
+    }
+
+    /** Grant the subset of web media resources the app is allowed to use. */
+    private fun grantWebPermissions(request: PermissionRequest) {
+        val grant = mutableListOf<String>()
+        if (request.resources.contains(PermissionRequest.RESOURCE_AUDIO_CAPTURE) &&
+            checkSelfPermission(Manifest.permission.RECORD_AUDIO) ==
+                PackageManager.PERMISSION_GRANTED
+        ) {
+            grant.add(PermissionRequest.RESOURCE_AUDIO_CAPTURE)
+        }
+        if (request.resources.contains(PermissionRequest.RESOURCE_VIDEO_CAPTURE) &&
+            checkSelfPermission(Manifest.permission.CAMERA) ==
+                PackageManager.PERMISSION_GRANTED
+        ) {
+            grant.add(PermissionRequest.RESOURCE_VIDEO_CAPTURE)
+        }
+        if (grant.isEmpty()) request.deny() else request.grant(grant.toTypedArray())
     }
 
     /** Exposed to the page as `window.HotMicAndroid`. */
@@ -227,10 +257,10 @@ class MainActivity : Activity() {
 
     /**
      * Resolve pending permission requests once the user answered the system
-     * dialogs: the WebView's mic request (granted → getUserMedia proceeds;
-     * denied → the web side shows its existing "Microphone access denied"),
-     * and the notification grant (the already-running service's notification
-     * was dropped while ungranted — re-post it now).
+     * dialogs: the WebView's mic/camera request (granted resources are
+     * forwarded; denied ones make getUserMedia reject on the web side), and
+     * the notification grant (the already-running service's notification was
+     * dropped while ungranted — re-post it now).
      */
     override fun onRequestPermissionsResult(
         requestCode: Int,
@@ -238,24 +268,20 @@ class MainActivity : Activity() {
         grantResults: IntArray,
     ) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-        val granted =
-            grantResults.isNotEmpty() &&
-                grantResults[0] == PackageManager.PERMISSION_GRANTED
         when (requestCode) {
-            REQ_MIC -> {
-                val pending = pendingMicRequest
-                pendingMicRequest = null
+            REQ_MEDIA -> {
+                val pending = pendingWebPermission
+                pendingWebPermission = null
                 if (pending != null) {
-                    if (granted) {
-                        pending.grant(
-                            arrayOf(PermissionRequest.RESOURCE_AUDIO_CAPTURE),
-                        )
-                    } else {
-                        pending.deny()
-                    }
+                    grantWebPermissions(pending)
                 }
             }
-            REQ_NOTIFICATIONS -> if (granted) CallService.refresh(this)
+            REQ_NOTIFICATIONS -> {
+                val granted =
+                    grantResults.isNotEmpty() &&
+                        grantResults[0] == PackageManager.PERMISSION_GRANTED
+                if (granted) CallService.refresh(this)
+            }
         }
     }
 
@@ -271,7 +297,7 @@ class MainActivity : Activity() {
 
     companion object {
         private const val BRIDGE_NAME = "HotMicAndroid"
-        private const val REQ_MIC = 1000
+        private const val REQ_MEDIA = 1000
         private const val REQ_NOTIFICATIONS = 1001
         private const val REQ_SCAN = 1002
     }

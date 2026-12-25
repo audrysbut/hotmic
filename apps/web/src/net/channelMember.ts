@@ -1,5 +1,6 @@
 import type { DataConnection } from "peerjs";
 import { syncCall } from "../audio/callManager";
+import { syncVideoCalls } from "../audio/videoCallManager";
 import { logger } from "../lib/logger";
 import {
   addParticipant,
@@ -14,6 +15,7 @@ import {
   evictParticipant,
   handleHello,
   handleMute,
+  handleVideo,
   rejectForeign,
 } from "./connection";
 import {
@@ -125,6 +127,8 @@ function handleMemberData(
         addParticipant(m);
         syncCall(m.id);
       }
+      // If we're already sharing, publish to everyone we just learned about.
+      syncVideoCalls();
       ctx.onWelcome?.();
       break;
     }
@@ -133,10 +137,15 @@ function handleMemberData(
       addParticipant(msg.member);
       ensureControlConnection(ctx, msg.member.id);
       syncCall(msg.member.id);
+      // If we're sharing, publish to the newcomer.
+      syncVideoCalls();
       break;
     }
     case "mute":
       handleMute(msg);
+      break;
+    case "video":
+      handleVideo(msg);
       break;
     case "hello": {
       if (msg.id === selfId.value) break;

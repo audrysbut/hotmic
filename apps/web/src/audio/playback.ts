@@ -133,6 +133,10 @@ export function initAutoUnlock(): void {
     "pointerdown",
     () => {
       if (audioBlocked.value) void unlockAudio();
+      // Remote <video> elements can also be blocked by autoplay policy.
+      for (const el of document.querySelectorAll("video")) {
+        if (el.paused && el.srcObject) void el.play().catch(() => {});
+      }
     },
     { capture: true, passive: true },
   );

@@ -27,11 +27,11 @@ and the control plane is a full mesh, so the channel survives the host leaving.
 Scan with your phone's camera, or open the link directly:
 
 <p align="center">
-  <img src=".github/release-qr.svg" width="192" alt="QR code → HotMic v0.1.0 APK download" />
+  <img src=".github/release-qr.svg" width="192" alt="QR code → HotMic v0.1.2 APK download" />
 </p>
 
-**[hotmic-v0.1.1.apk](https://github.com/audrysbut/hotmic/releases/download/v0.1.1/hotmic-v0.1.1.apk)**
-(24 MB — loads the deployed site above; sideload it. On Xiaomi/MIUI install
+**[hotmic-v0.1.2.apk](https://github.com/audrysbut/hotmic/releases/download/v0.1.2/hotmic-v0.1.2.apk)**
+(loads the deployed site above; sideload it. On Xiaomi/MIUI install
 via `pm install` instead of `adb install`, see AGENTS.md)
 
 All releases: [github.com/audrysbut/hotmic/releases](https://github.com/audrysbut/hotmic/releases)

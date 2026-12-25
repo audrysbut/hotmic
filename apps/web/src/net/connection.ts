@@ -1,5 +1,6 @@
 import type { DataConnection } from "peerjs";
 import { evictCall, syncCall } from "../audio/callManager";
+import { evictVideoCall, syncVideoCalls } from "../audio/videoCallManager";
 import { logger } from "../lib/logger";
 import {
   addParticipant,
@@ -8,6 +9,7 @@ import {
   roster,
   setParticipantMuted,
   setParticipantOnline,
+  setParticipantVideo,
 } from "../state/store";
 import {
   isHotmicConnection,
@@ -70,6 +72,7 @@ function dropConnection(ctx: SessionContext, conn: DataConnection): void {
 export function evictParticipant(ctx: SessionContext, id: string): void {
   removeParticipant(id);
   evictCall(id);
+  evictVideoCall(id);
   const conn = ctx.conns.get(id);
   if (conn) {
     ctx.conns.delete(id);
@@ -121,13 +124,20 @@ export function handleMute(msg: { id: string; muted: boolean }): void {
   setParticipantMuted(msg.id, msg.muted);
 }
 
-/** `hello` — re-announce after reconnect: add (keeping mute state) + media. */
+/** `video` — camera share state; update roster (stream arrives via media call). */
+export function handleVideo(msg: { id: string; on: boolean }): void {
+  setParticipantVideo(msg.id, msg.on);
+}
+
+/** `hello` — re-announce after reconnect: add (keeping flags) + media. */
 export function handleHello(msg: { id: string; name: string }): void {
   const existing = roster.value[msg.id];
   addParticipant({
     id: msg.id,
     name: msg.name,
     muted: existing?.muted ?? false,
+    video: existing?.video ?? false,
   });
   syncCall(msg.id);
+  syncVideoCalls();
 }

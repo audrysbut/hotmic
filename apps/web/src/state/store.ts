@@ -48,6 +48,15 @@ export const speaking = signal<Record<string, boolean>>({});
 export const muted = signal(false);
 export const micLevel = signal(0);
 
+/** Local camera sharing state. */
+export const cameraOn = signal(false);
+export const cameraFacing = signal<"user" | "environment">("user");
+export const localVideoStream = signal<MediaStream | null>(null);
+/** Remote camera streams keyed by peer id (present only while sharing). */
+export const remoteVideoStreams = signal<Record<string, MediaStream>>({});
+/** Invite/QR panel visibility (default set per role at session start). */
+export const inviteOpen = signal(false);
+
 const storedMaster = Number(loadLS(LS.master));
 export const masterVolume = signal<number>(
   Number.isFinite(storedMaster) && storedMaster > 0
@@ -106,8 +115,22 @@ export function setOutputDevice(id: string | null): void {
 
 export function addParticipant(p: Participant): void {
   const cur = roster.value[p.id];
-  if (cur && cur.name === p.name && cur.muted === p.muted) return;
-  roster.value = { ...roster.value, [p.id]: cur ? { ...cur, ...p } : p };
+  const merged: Participant = cur ? { ...cur, ...p } : p;
+  // Preserve existing flags when a partial update omits them.
+  if (cur) {
+    if (p.online === undefined) merged.online = cur.online;
+    if (p.video === undefined) merged.video = cur.video;
+  }
+  if (
+    cur &&
+    cur.name === merged.name &&
+    cur.muted === merged.muted &&
+    (cur.online ?? true) === (merged.online ?? true) &&
+    (cur.video ?? false) === (merged.video ?? false)
+  ) {
+    return;
+  }
+  roster.value = { ...roster.value, [p.id]: merged };
 }
 
 export function removeParticipant(id: string): void {
@@ -126,12 +149,23 @@ export function removeParticipant(id: string): void {
     delete v[id];
     volumes.value = v;
   }
+  if (id in remoteVideoStreams.value) {
+    const rv = { ...remoteVideoStreams.value };
+    delete rv[id];
+    remoteVideoStreams.value = rv;
+  }
 }
 
 export function setParticipantMuted(id: string, m: boolean): void {
   const cur = roster.value[id];
   if (!cur || cur.muted === m) return;
   roster.value = { ...roster.value, [id]: { ...cur, muted: m } };
+}
+
+export function setParticipantVideo(id: string, on: boolean): void {
+  const cur = roster.value[id];
+  if (!cur || (cur.video ?? false) === on) return;
+  roster.value = { ...roster.value, [id]: { ...cur, video: on } };
 }
 
 export function setParticipantOnline(id: string, online: boolean): void {
@@ -178,6 +212,22 @@ export function clearSession(): void {
   }
 }
 
+export function setRemoteVideoStream(
+  id: string,
+  stream: MediaStream | null,
+): void {
+  const cur = remoteVideoStreams.value[id];
+  if (cur === stream) return;
+  if (stream === null) {
+    if (!(id in remoteVideoStreams.value)) return;
+    const next = { ...remoteVideoStreams.value };
+    delete next[id];
+    remoteVideoStreams.value = next;
+    return;
+  }
+  remoteVideoStreams.value = { ...remoteVideoStreams.value, [id]: stream };
+}
+
 export function setSpeaking(id: string, on: boolean): void {
   if ((speaking.value[id] ?? false) === on) return;
   speaking.value = { ...speaking.value, [id]: on };
@@ -201,6 +251,11 @@ export function resetSession(): void {
   isHost.value = false;
   muted.value = false;
   micLevel.value = 0;
+  cameraOn.value = false;
+  cameraFacing.value = "user";
+  localVideoStream.value = null;
+  remoteVideoStreams.value = {};
+  inviteOpen.value = false;
   sheet.value = "none";
   errorMsg.value = null;
   signalingDown.value = false;

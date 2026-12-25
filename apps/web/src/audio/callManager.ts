@@ -3,6 +3,7 @@ import { logger } from "../lib/logger";
 import { APP, PROTO_VERSION } from "../net/protocol";
 import { roster, setSpeaking } from "../state/store";
 import { attachRemote, detachRemote } from "./playback";
+import { handleIncomingVideoCall } from "./videoCallManager";
 import { VoiceActivityMonitor } from "./voiceActivity";
 
 /**
@@ -142,7 +143,7 @@ export function evictCall(id: string): void {
 }
 
 function onIncomingCall(call: MediaConnection): void {
-  const meta = call.metadata as { app?: unknown } | undefined;
+  const meta = call.metadata as { app?: unknown; kind?: unknown } | undefined;
   if (meta?.app !== APP) {
     logger.warn("rejected stray media call from", call.peer);
     try {
@@ -150,6 +151,12 @@ function onIncomingCall(call: MediaConnection): void {
     } catch {
       /* ignore */
     }
+    return;
+  }
+
+  // Video calls are handled by the video manager (separate stream/connection).
+  if (meta.kind === "video") {
+    handleIncomingVideoCall(call);
     return;
   }
 

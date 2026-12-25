@@ -7,6 +7,8 @@ export interface Participant {
   muted: boolean;
   /** false = known participant whose connection is currently down */
   online?: boolean;
+  /** true while this participant is sharing camera video */
+  video?: boolean;
 }
 
 /** Survives a refresh (sessionStorage) so a session can be offered back. */

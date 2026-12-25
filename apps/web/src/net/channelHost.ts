@@ -1,5 +1,6 @@
 import type { DataConnection } from "peerjs";
 import { syncCall } from "../audio/callManager";
+import { syncVideoCalls } from "../audio/videoCallManager";
 import { logger } from "../lib/logger";
 import { addParticipant, roster } from "../state/store";
 import {
@@ -9,6 +10,7 @@ import {
   evictParticipant,
   handleHello,
   handleMute,
+  handleVideo,
   rejectForeign,
 } from "./connection";
 import {
@@ -78,6 +80,7 @@ function handleHostData(
         id: conn.peer,
         name: msg.name,
         muted: false,
+        video: false,
       };
       addParticipant(member);
       const members = Object.values(roster.value);
@@ -89,10 +92,15 @@ function handleHostData(
       }
       broadcast(ctx, { type: "joined", member }, conn.peer);
       syncCall(conn.peer);
+      // If the host is sharing, publish to the newcomer.
+      syncVideoCalls();
       break;
     }
     case "mute":
       handleMute(msg);
+      break;
+    case "video":
+      handleVideo(msg);
       break;
     case "hello":
       // A kicked id must not re-announce itself back into the roster.

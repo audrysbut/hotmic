@@ -1,9 +1,11 @@
 import type { ComponentChildren } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { speakerToggleAvailable, toggleSpeaker } from "../../lib/bridge";
-import { leaveChannel, setLocalMuted } from "../../session";
-import { muted, sheet, speakerOn } from "../../state/store";
+import { leaveChannel, setLocalCamera, setLocalMuted } from "../../session";
+import { cameraOn, muted, sheet, speakerOn } from "../../state/store";
 import {
+  CameraIcon,
+  CameraOffIcon,
   DevicesIcon,
   LeaveIcon,
   MicIcon,
@@ -64,6 +66,38 @@ function BarButton({
   );
 }
 
+function CameraButton() {
+  const on = cameraOn.value;
+  const [busy, setBusy] = useState(false);
+  const toggle = async () => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      await setLocalCamera(!on);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <button
+      type="button"
+      aria-pressed={on}
+      aria-busy={busy}
+      disabled={busy}
+      onClick={() => void toggle()}
+      class={[
+        "flex h-16 flex-1 flex-col items-center justify-center gap-1 rounded-2xl border text-xs font-semibold active:scale-95 disabled:opacity-60",
+        on
+          ? "border-accent bg-accent/15 text-accent"
+          : "border-line bg-panel-2 text-slate-100",
+      ].join(" ")}
+    >
+      {on ? <CameraIcon size={22} /> : <CameraOffIcon size={22} />}
+      {busy ? "Wait…" : on ? "Camera On" : "Camera"}
+    </button>
+  );
+}
+
 /** Thumb-zone control bar. Leave requires a second tap within 2.5 s. */
 export function ControlBar() {
   const [confirmLeave, setConfirmLeave] = useState(false);
@@ -84,6 +118,7 @@ export function ControlBar() {
   return (
     <div class="flex gap-2 px-4 pt-3 safe-bottom">
       <MuteButton />
+      <CameraButton />
       {speakerToggleAvailable() && (
         <BarButton
           label={speakerOn.value ? "Speaker On" : "Speaker Off"}

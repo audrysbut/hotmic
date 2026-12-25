@@ -33,7 +33,7 @@ describe("parseMessage", () => {
     });
     expect(msg).toEqual({
       type: "welcome",
-      members: [{ id: "peer-a", name: "Ada", muted: false }],
+      members: [{ id: "peer-a", name: "Ada", muted: false, video: false }],
     });
   });
 
@@ -50,7 +50,7 @@ describe("parseMessage", () => {
       }),
     ).toEqual({
       type: "joined",
-      member: { id: "a", name: "Ada", muted: true },
+      member: { id: "a", name: "Ada", muted: true, video: false },
     });
   });
 
@@ -64,6 +64,21 @@ describe("parseMessage", () => {
     });
     expect(parseMessage({ type: "mute", id: "a" })).toBeNull();
     expect(parseMessage({ type: "mute", id: 1, muted: true })).toBeNull();
+  });
+
+  test("validates video messages", () => {
+    expect(parseMessage({ type: "video", id: "a", on: true, x: 1 })).toEqual({
+      type: "video",
+      id: "a",
+      on: true,
+    });
+    expect(parseMessage({ type: "video", id: "a", on: false })).toEqual({
+      type: "video",
+      id: "a",
+      on: false,
+    });
+    expect(parseMessage({ type: "video", id: "a" })).toBeNull();
+    expect(parseMessage({ type: "video", id: 1, on: true })).toBeNull();
   });
 
   test("validates hello", () => {

@@ -18,6 +18,8 @@ export interface MemberInfo {
   id: string;
   name: string;
   muted: boolean;
+  /** true while this participant is sharing camera video */
+  video?: boolean;
 }
 
 /**
@@ -27,6 +29,7 @@ export interface MemberInfo {
  * - `welcome` host   → joiner (current roster)
  * - `joined`  host   → existing members (they then connect to the newcomer)
  * - `mute`    any    → all direct neighbours (each pair has exactly one conn)
+ * - `video`   any    → all direct neighbours (camera share on/off)
  * - `hello`   any    → all direct neighbours (reconnect re-announce)
  * - `kick`    host   → all (remove `id` — manual cleanup of a dead/stale
  *                      session; members accept it ONLY from the host conn)
@@ -38,6 +41,7 @@ export type Message =
   | { type: "welcome"; members: MemberInfo[] }
   | { type: "joined"; member: MemberInfo }
   | { type: "mute"; id: string; muted: boolean }
+  | { type: "video"; id: string; on: boolean }
   | { type: "hello"; id: string; name: string }
   | { type: "kick"; id: string };
 
@@ -64,7 +68,9 @@ function toMember(raw: unknown): MemberInfo | null {
     return null;
   }
   const name = cleanName(raw.name);
-  return name === null ? null : { id: raw.id, name, muted: raw.muted };
+  if (name === null) return null;
+  const video = typeof raw.video === "boolean" ? raw.video : false;
+  return { id: raw.id, name, muted: raw.muted, video };
 }
 
 /**
@@ -94,6 +100,10 @@ export function parseMessage(raw: unknown): Message | null {
     case "mute":
       return typeof raw.id === "string" && typeof raw.muted === "boolean"
         ? { type: "mute", id: raw.id, muted: raw.muted }
+        : null;
+    case "video":
+      return typeof raw.id === "string" && typeof raw.on === "boolean"
+        ? { type: "video", id: raw.id, on: raw.on }
         : null;
     case "hello": {
       const name = cleanName(raw.name);

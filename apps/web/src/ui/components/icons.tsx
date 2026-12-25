@@ -126,6 +126,56 @@ export function CheckIcon({ size = 24, class: cls }: IconProps) {
   );
 }
 
+export function CameraIcon({ size = 24, class: cls }: IconProps) {
+  return (
+    <svg {...svgProps(size)} aria-hidden="true" class={cls}>
+      <path d="m16 13 5.223 3.482a.5.5 0 0 0 .777-.416V7.87a.5.5 0 0 0-.752-.432L16 10.5" />
+      <rect x="2" y="6" width="14" height="12" rx="2" />
+    </svg>
+  );
+}
+
+export function CameraOffIcon({ size = 24, class: cls }: IconProps) {
+  return (
+    <svg {...svgProps(size)} aria-hidden="true" class={cls}>
+      <path d="M10.66 6H14a2 2 0 0 1 2 2v2.5l5.248-3.062A.5.5 0 0 1 22 7.87v8.196" />
+      <path d="M16 16a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h2" />
+      <line x1="2" x2="22" y1="2" y2="22" />
+    </svg>
+  );
+}
+
+export function FlipCameraIcon({ size = 24, class: cls }: IconProps) {
+  return (
+    <svg {...svgProps(size)} aria-hidden="true" class={cls}>
+      <path d="M11 19H4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h5" />
+      <path d="M13 5h7a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-5" />
+      <circle cx="12" cy="12" r="3" />
+      <path d="m18 22-3-3 3-3" />
+      <path d="m6 2 3 3-3 3" />
+    </svg>
+  );
+}
+
+export function QrIcon({ size = 24, class: cls }: IconProps) {
+  return (
+    <svg {...svgProps(size)} aria-hidden="true" class={cls}>
+      <rect width="5" height="5" x="3" y="3" rx="1" />
+      <rect width="5" height="5" x="16" y="3" rx="1" />
+      <rect width="5" height="5" x="3" y="16" rx="1" />
+      <path d="M21 16h-3a2 2 0 0 0-2 2v3" />
+      <path d="M21 21v.01" />
+      <path d="M12 7v3a2 2 0 0 1-2 2H7" />
+      <path d="M3 12h.01" />
+      <path d="M12 3h.01" />
+      <path d="M12 16v.01" />
+      <path d="M16 12h1" />
+      <path d="M21 12v.01" />
+      <path d="M12 21v-1" />
+    </svg>
+  );
+}
+
 /** HotMic brand mark — matches public/icon.svg. */
 export function HotMicLogo({ size = 40, class: cls }: IconProps) {
   return (

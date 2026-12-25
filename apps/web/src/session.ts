@@ -16,6 +16,13 @@ import {
   resumeAudioContext,
   VoiceActivityMonitor,
 } from "./audio/voiceActivity";
+import {
+  flipCamera as flipCameraTrack,
+  initVideoCallManager,
+  startCamera,
+  stopCamera,
+  teardownVideoCallManager,
+} from "./audio/videoCallManager";
 import { installDiagnostics } from "./lib/diagnostics";
 import {
   describePeerError,
@@ -36,10 +43,13 @@ import { createPeer } from "./net/peerClient";
 import type { SessionContext } from "./net/protocol";
 import {
   addParticipant,
+  cameraFacing,
+  cameraOn,
   channelCode,
   clearSession,
   errorMsg,
   inputId,
+  inviteOpen,
   isHost,
   micLevel,
   muted,
@@ -52,6 +62,7 @@ import {
   selfName,
   setInputDevice,
   setParticipantMuted,
+  setParticipantVideo,
   setParticipantOnline,
   signalingDown,
   toast,
@@ -138,11 +149,13 @@ export async function createChannel(
   clearSelf();
   selfId.value = peer.id;
   selfName.value = trimmed;
+  inviteOpen.value = true;
 
   const context = wirePeer(peer);
   setupHost(context);
   initCallManager(peer, stream);
-  addParticipant({ id: peer.id, name: trimmed, muted: false });
+  initVideoCallManager(peer);
+  addParticipant({ id: peer.id, name: trimmed, muted: false, video: false });
   phase.value = "connected";
   saveSession({ mode: "host", code: channelCode.value, name: trimmed });
 }
@@ -206,6 +219,43 @@ export function setLocalMuted(next: boolean): void {
   if (ctx) broadcast(ctx, { type: "mute", id: selfId.value, muted: next });
 }
 
+/** Toggle local camera sharing (acquires/releases camera on demand). */
+export async function setLocalCamera(on: boolean): Promise<void> {
+  if (on === cameraOn.value) return;
+  if (!on) {
+    stopCamera();
+    if (selfId.value) setParticipantVideo(selfId.value, false);
+    if (ctx) broadcast(ctx, { type: "video", id: selfId.value, on: false });
+    return;
+  }
+  try {
+    await startCamera(cameraFacing.value);
+    if (selfId.value) setParticipantVideo(selfId.value, true);
+    if (ctx) broadcast(ctx, { type: "video", id: selfId.value, on: true });
+  } catch (err) {
+    logger.warn("camera start failed", err);
+    // Ensure partial state is cleaned up.
+    stopCamera();
+    if (selfId.value) setParticipantVideo(selfId.value, false);
+    const msg =
+      err instanceof DOMException && err.name === "NotAllowedError"
+        ? "Camera access was denied."
+        : "Could not access the camera.";
+    toast(msg);
+  }
+}
+
+/** Flip front/back camera while sharing (works on any multi-camera device). */
+export async function flipLocalCamera(): Promise<void> {
+  if (!cameraOn.value) return;
+  try {
+    await flipCameraTrack();
+  } catch (err) {
+    logger.warn("camera flip failed", err);
+    toast("Could not switch camera.");
+  }
+}
+
 /** Swap the input device mid-session (replaceTrack — no renegotiation). */
 export async function switchInput(deviceId: string | null): Promise<void> {
   setInputDevice(deviceId);
@@ -258,11 +308,13 @@ async function beginJoin(
   selfId.value = peer.id;
   selfName.value = name;
   channelCode.value = code;
+  inviteOpen.value = false;
 
   const context = wirePeer(peer);
   setupMember(context);
   initCallManager(peer, stream);
-  addParticipant({ id: peer.id, name, muted: false });
+  initVideoCallManager(peer);
+  addParticipant({ id: peer.id, name, muted: false, video: false });
 
   context.onWelcome = () => {
     clearJoinTimer();
@@ -554,6 +606,7 @@ function teardownPeerOnly(): void {
   sessionActive = false;
   clearJoinTimer();
   stopWatchdog();
+  teardownVideoCallManager();
   teardownCallManager();
   detachAllRemote();
   if (ctx) {
