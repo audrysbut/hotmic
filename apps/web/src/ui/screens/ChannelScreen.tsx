@@ -25,7 +25,8 @@ function videoGridClass(videoCount: number, total: number): string {
   const base = "grid min-h-0 flex-1 auto-rows-fr gap-2 sm:gap-3";
   if (total <= 1) return `${base} grid-cols-1`;
   if (total === 2) return `${base} grid-cols-1 sm:grid-cols-2`;
-  if (total === 3) return `${base} grid-cols-2 [&>*:last-child:nth-child(odd)]:col-span-2`;
+  if (total === 3)
+    return `${base} grid-cols-4 [&>*]:col-span-2 [&>*:last-child:nth-child(odd)]:col-start-2`;
   if (total === 4) return `${base} grid-cols-2`;
   return `${base} grid-cols-2 sm:grid-cols-3`;
 }
