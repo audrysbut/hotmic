@@ -1,8 +1,17 @@
 import type { ComponentChildren } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { speakerToggleAvailable, toggleSpeaker } from "../../lib/bridge";
+import { pipSupported } from "../../lib/pip";
+import { togglePip } from "../../lib/pipController";
 import { leaveChannel, setLocalCamera, setLocalMuted } from "../../session";
-import { cameraOn, muted, sheet, speakerOn } from "../../state/store";
+import { pipEnabled } from "../../state/pip";
+import {
+  cameraOn,
+  muted,
+  remoteVideoStreams,
+  sheet,
+  speakerOn,
+} from "../../state/store";
 import {
   CameraIcon,
   CameraOffIcon,
@@ -10,6 +19,7 @@ import {
   LeaveIcon,
   MicIcon,
   MicOffIcon,
+  PipIcon,
   SpeakerIcon,
   VolumeIcon,
 } from "./icons";
@@ -128,6 +138,17 @@ export function ControlBar() {
           <SpeakerIcon size={22} />
         </BarButton>
       )}
+      {pipSupported() &&
+        (pipEnabled.value ||
+          Object.keys(remoteVideoStreams.value).length > 0) && (
+          <BarButton
+            label={pipEnabled.value ? "PiP On" : "PiP"}
+            active={pipEnabled.value}
+            onClick={() => void togglePip()}
+          >
+            <PipIcon size={22} />
+          </BarButton>
+        )}
       <BarButton label="Volume" onClick={() => (sheet.value = "volume")}>
         <VolumeIcon size={22} />
       </BarButton>

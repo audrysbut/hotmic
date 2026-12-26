@@ -13,6 +13,7 @@ import { DeviceSheet } from "../components/DeviceSheet";
 import { InvitePanel } from "../components/Invite";
 import { HotMicLogo, QrIcon } from "../components/icons";
 import { ParticipantTile } from "../components/ParticipantTile";
+import { PipVideoHost } from "../components/PipVideoHost";
 import { VolumeSheet } from "../components/VolumeSheet";
 import { useWakeLock } from "../hooks/useWakeLock";
 
@@ -141,6 +142,7 @@ export function ChannelScreen() {
 
       {openSheet === "devices" && <DeviceSheet />}
       {openSheet === "volume" && <VolumeSheet />}
+      <PipVideoHost />
     </div>
   );
 }

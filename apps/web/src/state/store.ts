@@ -1,4 +1,5 @@
 import { computed, effect, signal } from "@preact/signals";
+import { resetPip } from "./pip";
 import type { Participant, Phase, SavedSession, Sheet, Toast } from "./types";
 
 const LS = {
@@ -222,6 +223,7 @@ export function resetSession(): void {
   errorMsg.value = null;
   signalingDown.value = false;
   pendingRestore.value = null;
+  resetPip();
 }
 
 /* Persist master volume whenever it changes. */

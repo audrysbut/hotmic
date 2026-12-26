@@ -176,6 +176,15 @@ export function QrIcon({ size = 24, class: cls }: IconProps) {
   );
 }
 
+export function PipIcon({ size = 24, class: cls }: IconProps) {
+  return (
+    <svg {...svgProps(size)} aria-hidden="true" class={cls}>
+      <rect width="18" height="14" x="3" y="5" rx="2" />
+      <path d="M12 13h6v4h-6z" fill="currentColor" stroke="none" />
+    </svg>
+  );
+}
+
 /** HotMic brand mark — matches public/icon.svg. */
 export function HotMicLogo({ size = 40, class: cls }: IconProps) {
   return (
