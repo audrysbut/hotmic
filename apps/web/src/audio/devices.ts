@@ -1,4 +1,4 @@
-import { inputDevices, outputDevices, setOutputDevice } from "../state/store";
+import { inputDevices, outputDevices } from "../state/store";
 
 /**
  * `setSinkId` routes playback to a chosen output device.
@@ -27,10 +27,6 @@ export function initDeviceTracking(): void {
   navigator.mediaDevices?.addEventListener?.("devicechange", () => {
     void refreshDevices();
   });
-}
-
-export function chooseOutput(id: string | null): void {
-  setOutputDevice(id);
 }
 
 /**

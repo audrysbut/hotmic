@@ -92,14 +92,14 @@ export function detachAllRemote(): void {
   for (const id of [...elements.keys()]) detachRemote(id);
 }
 
-export function applyAllVolumes(): void {
+function applyAllVolumes(): void {
   const master = masterVolume.value;
   for (const [id, el] of elements) {
     el.volume = clampVolume(master * volumeOf(id));
   }
 }
 
-export function applyAllSinks(): void {
+function applyAllSinks(): void {
   for (const el of elements.values()) applySink(el);
 }
 

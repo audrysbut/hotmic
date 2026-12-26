@@ -1,6 +1,4 @@
-export function audioConstraints(
-  deviceId?: string | null,
-): MediaStreamConstraints {
+function audioConstraints(deviceId?: string | null): MediaStreamConstraints {
   const audio: Record<string, unknown> = {
     echoCancellation: true,
     noiseSuppression: true,

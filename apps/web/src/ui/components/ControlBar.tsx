@@ -14,7 +14,7 @@ import {
   VolumeIcon,
 } from "./icons";
 
-export function MuteButton() {
+function MuteButton() {
   const isMuted = muted.value;
   return (
     <button

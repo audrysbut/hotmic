@@ -4,7 +4,7 @@ import { ChannelQR } from "./ChannelQR";
 import { CheckIcon, CopyIcon, ShareIcon } from "./icons";
 
 /** Deep link that lands straight in the join flow with the code pre-filled. */
-export function joinUrl(code: string): string {
+function joinUrl(code: string): string {
   const path = location.pathname.replace(/index\.html$/, "");
   return `${location.origin}${path}?c=${code}`;
 }

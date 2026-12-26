@@ -41,7 +41,12 @@ export function ChannelScreen() {
   const videoMode = videoCount > 0;
 
   return (
-    <div class={["flex flex-col", videoMode ? "h-dvh overflow-hidden" : "min-h-dvh"].join(" ")}>
+    <div
+      class={[
+        "flex flex-col",
+        videoMode ? "h-dvh overflow-hidden" : "min-h-dvh",
+      ].join(" ")}
+    >
       <header class="flex shrink-0 items-center gap-2 border-b border-line px-4 py-3 safe-top">
         <HotMicLogo size={30} />
         <span class="font-semibold tracking-tight">HotMic</span>
@@ -51,7 +56,9 @@ export function ChannelScreen() {
         <button
           type="button"
           aria-pressed={showInvite}
-          aria-label={showInvite ? "Hide invite QR code" : "Show invite QR code"}
+          aria-label={
+            showInvite ? "Hide invite QR code" : "Show invite QR code"
+          }
           onClick={() => {
             inviteOpen.value = !inviteOpen.value;
           }}
@@ -73,7 +80,12 @@ export function ChannelScreen() {
         </div>
       )}
 
-      <div class={["flex flex-1 flex-col lg:flex-row", videoMode ? "min-h-0 overflow-hidden" : ""].join(" ")}>
+      <div
+        class={[
+          "flex flex-1 flex-col lg:flex-row",
+          videoMode ? "min-h-0 overflow-hidden" : "",
+        ].join(" ")}
+      >
         <main
           class={[
             "min-w-0 flex-1 px-4 py-3",
@@ -118,7 +130,12 @@ export function ChannelScreen() {
         </div>
       )}
 
-      <footer class={["shrink-0 border-t border-line bg-panel/80 backdrop-blur", videoMode ? "" : "sticky bottom-0"].join(" ")}>
+      <footer
+        class={[
+          "shrink-0 border-t border-line bg-panel/80 backdrop-blur",
+          videoMode ? "" : "sticky bottom-0",
+        ].join(" ")}
+      >
         <ControlBar />
       </footer>
 

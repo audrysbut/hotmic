@@ -1,6 +1,6 @@
 import type { DataConnection } from "peerjs";
 import { syncCall } from "../audio/callManager";
-import { syncVideoCalls } from "../audio/videoCallManager";
+import { syncVideoCalls } from "../audio/videoCalls";
 import { logger } from "../lib/logger";
 import {
   addParticipant,

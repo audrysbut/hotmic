@@ -11,48 +11,13 @@ import {
 import type { Participant } from "../../state/types";
 import { FlipCameraIcon, MicOffIcon } from "./icons";
 import { SpeakingRing } from "./SpeakingRing";
+import { VideoSurface } from "./VideoSurface";
 
 interface Props {
   p: Participant;
   /** Host-only: render the kick control (never offered for yourself). */
   canKick?: boolean;
   onKick?: () => void;
-}
-
-function VideoSurface({
-  stream,
-  muted,
-  mirror,
-  label,
-}: {
-  stream: MediaStream;
-  muted: boolean;
-  mirror: boolean;
-  label: string;
-}) {
-  const ref = useRef<HTMLVideoElement>(null);
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    if (el.srcObject !== stream) el.srcObject = stream;
-    void el.play().catch(() => {
-      // Autoplay may be blocked until a gesture; the global unlock handler
-      // retries on next interaction, and the stream is already attached.
-    });
-  }, [stream]);
-  return (
-    <video
-      ref={ref}
-      class={[
-        "h-full w-full object-cover",
-        mirror ? "-scale-x-100" : "",
-      ].join(" ")}
-      autoplay
-      playsInline
-      muted={muted}
-      aria-label={label}
-    />
-  );
 }
 
 /**
@@ -82,7 +47,7 @@ export function ParticipantTile({ p, canKick, onKick }: Props) {
   const online = p.online !== false;
   const talking = speaking.value[p.id] ?? false;
   const selfVideo = isSelf && cameraOn.value ? localVideoStream.value : null;
-  const remoteVideo = !isSelf ? remoteVideoStreams.value[p.id] ?? null : null;
+  const remoteVideo = !isSelf ? (remoteVideoStreams.value[p.id] ?? null) : null;
   const videoStream = isSelf ? selfVideo : remoteVideo;
   const hasVideo = !!videoStream;
   const mirror = isSelf && cameraFacing.value === "user";
@@ -143,7 +108,7 @@ export function ParticipantTile({ p, canKick, onKick }: Props) {
               stream={videoStream}
               muted={isSelf}
               mirror={mirror}
-              label={`${isSelf ? "Your" : p.name + "'s"} camera`}
+              label={`${isSelf ? "Your" : `${p.name}'s`} camera`}
             />
           </div>
 

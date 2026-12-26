@@ -1,5 +1,5 @@
 import type { ComponentChildren } from "preact";
-import { chooseOutput, outputSupported } from "../../audio/devices";
+import { outputSupported } from "../../audio/devices";
 import { playTestTone } from "../../audio/playback";
 import { switchInput } from "../../session";
 import {
@@ -8,6 +8,7 @@ import {
   micLevel,
   outputDevices,
   outputId,
+  setOutputDevice,
   sheet,
 } from "../../state/store";
 import { DevicesIcon, MicIcon } from "./icons";
@@ -109,7 +110,7 @@ export function DeviceSheet() {
                 value={outId}
                 aria-label="Speaker"
                 onChange={(e) =>
-                  chooseOutput((e.target as HTMLSelectElement).value || null)
+                  setOutputDevice((e.target as HTMLSelectElement).value || null)
                 }
               >
                 <option value="">System default</option>

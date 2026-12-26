@@ -1,7 +1,7 @@
 let ctx: AudioContext | null = null;
 
 /** Shared AudioContext — created lazily, resumed on user gestures. */
-export function getAudioContext(): AudioContext {
+function getAudioContext(): AudioContext {
   if (!ctx) {
     const Ctor =
       window.AudioContext ??

@@ -1,13 +1,11 @@
 import { beforeEach, describe, expect, test } from "bun:test";
 import "./testStorage"; // must evaluate before ./store touches web storage
+import { clearSession, readSession, saveSession } from "./persistence";
 import {
   addParticipant,
-  clearSession,
-  readSession,
   removeParticipant,
   resetSession,
   roster,
-  saveSession,
   selfId,
   setParticipantMuted,
   setParticipantOnline,

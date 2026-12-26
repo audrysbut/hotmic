@@ -20,7 +20,7 @@ import { logger } from "./logger";
  * browsers these functions are absent and the call still works exactly as
  * before (the speaker toggle simply hides itself).
  */
-export interface AndroidBridge {
+interface AndroidBridge {
   setSpeakerMode(enabled: boolean): boolean;
   isSpeakerOn(): boolean;
   isSpeakerAvailable(): boolean;

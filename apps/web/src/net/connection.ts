@@ -1,6 +1,6 @@
 import type { DataConnection } from "peerjs";
 import { evictCall, syncCall } from "../audio/callManager";
-import { evictVideoCall, syncVideoCalls } from "../audio/videoCallManager";
+import { evictVideoCall, syncVideoCalls } from "../audio/videoCalls";
 import { logger } from "../lib/logger";
 import {
   addParticipant,
@@ -18,7 +18,7 @@ import {
 } from "./protocol";
 
 /** Handler for inbound control traffic — bound per role (host vs member). */
-export type DataHandler = (
+type DataHandler = (
   ctx: SessionContext,
   conn: DataConnection,
   raw: unknown,

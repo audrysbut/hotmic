@@ -123,7 +123,7 @@ export function connectionMetadata(name: string): Record<string, unknown> {
   return { app: APP, v: PROTO_VERSION, name };
 }
 
-export function isHotmicMetadata(meta: unknown): boolean {
+function isHotmicMetadata(meta: unknown): boolean {
   return (
     typeof meta === "object" &&
     meta !== null &&

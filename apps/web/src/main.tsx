@@ -5,7 +5,8 @@ import { initAutoUnlock } from "./audio/playback";
 import { initBridgeReporting } from "./lib/bridge";
 import { logger } from "./lib/logger";
 import { isValidCode, normalizeCode } from "./net/codes";
-import { pendingRestore, prefillCode, readSession } from "./state/store";
+import { readSession } from "./state/persistence";
+import { pendingRestore, prefillCode } from "./state/store";
 import "./styles.css";
 
 // Deep link: /?c=CODE — pre-fills the join form (used by QR invites).

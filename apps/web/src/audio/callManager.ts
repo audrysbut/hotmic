@@ -3,7 +3,7 @@ import { logger } from "../lib/logger";
 import { APP, PROTO_VERSION } from "../net/protocol";
 import { roster, setSpeaking } from "../state/store";
 import { attachRemote, detachRemote } from "./playback";
-import { handleIncomingVideoCall } from "./videoCallManager";
+import { handleIncomingVideoCall } from "./videoCalls";
 import { VoiceActivityMonitor } from "./voiceActivity";
 
 /**
