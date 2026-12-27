@@ -76,7 +76,7 @@ export function MoreSheet() {
 
   return (
     <Sheet title="More" onClose={() => (sheet.value = "none")}>
-      <div class="space-y-2 pb-5">
+      <div class="space-y-2">
         <Row
           label="Transfers"
           description={

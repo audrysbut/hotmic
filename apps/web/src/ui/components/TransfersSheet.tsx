@@ -201,7 +201,7 @@ export function TransfersSheet() {
 
   return (
     <Sheet title="Transfers" onClose={() => (sheet.value = "none")}>
-      <div class="space-y-3 pb-5">
+      <div class="space-y-3">
         <p class="text-xs text-slate-500">
           Files are sent directly peer-to-peer.{" "}
           {active > 0 ? `${active} active.` : ""}

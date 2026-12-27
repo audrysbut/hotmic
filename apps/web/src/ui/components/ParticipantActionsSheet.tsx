@@ -70,7 +70,7 @@ export function ParticipantActionsSheet() {
 
   return (
     <Sheet title={isSelf ? `${peer.name} (you)` : peer.name} onClose={close}>
-      <div class="space-y-2 pb-5">
+      <div class="space-y-2">
         {!isSelf && (
           <>
             <button
