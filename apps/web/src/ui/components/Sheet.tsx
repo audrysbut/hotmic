@@ -56,7 +56,7 @@ export function Sheet({ title, onClose, children }: SheetProps) {
         aria-modal="true"
         aria-labelledby={titleId}
         tabindex={-1}
-        class="relative max-h-[85dvh] w-full overflow-y-auto rounded-t-3xl border border-b-0 border-line bg-panel px-5 pb-[max(1.5rem,env(safe-area-inset-bottom,0px))] pt-4 shadow-2xl sm:max-w-md sm:rounded-3xl sm:border-b focus:outline-none"
+        class="relative max-h-[85dvh] w-full overflow-y-auto rounded-t-3xl border border-b-0 border-line bg-panel px-5 pb-[max(0.75rem,env(safe-area-inset-bottom,0px))] pt-4 shadow-2xl sm:max-w-md sm:rounded-3xl sm:border-b focus:outline-none"
       >
         <div class="mb-4 flex items-center justify-between">
           <h2 id={titleId} class="text-base font-semibold">
