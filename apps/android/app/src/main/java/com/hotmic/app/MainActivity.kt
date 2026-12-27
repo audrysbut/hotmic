@@ -9,6 +9,8 @@ import android.net.Uri
 import android.net.http.SslError
 import android.os.Build
 import android.os.Bundle
+import android.provider.DocumentsContract
+import android.util.Base64
 import android.view.ViewGroup
 import android.view.WindowInsets
 import android.webkit.JavascriptInterface
@@ -19,6 +21,7 @@ import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import org.json.JSONArray
 import org.json.JSONObject
 
 /**
@@ -38,6 +41,12 @@ class MainActivity : Activity() {
     private var pendingWebPermission: PermissionRequest? = null
     /** File chooser callback for <input type="file"> inside the WebView. */
     private var filePathCallback: ValueCallback<Array<Uri>>? = null
+    /** Pending native folder picker request id (SAF). */
+    private var pendingFolderRequestId: String? = null
+    /** Sequential read cache for SAF file chunk reads. */
+    private var readStreamUri: String? = null
+    private var readStream: java.io.InputStream? = null
+    private var readStreamOffset: Long = 0L
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -251,6 +260,82 @@ class MainActivity : Activity() {
             }
             return true
         }
+
+        /** Page → native: open SAF folder picker for file transfer. */
+        @JavascriptInterface
+        fun pickFolder(requestId: String): Boolean {
+            runOnUiThread {
+                try {
+                    pendingFolderRequestId = requestId
+                    val intent = Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).apply {
+                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                        addFlags(Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
+                        addFlags(Intent.FLAG_GRANT_PREFIX_URI_PERMISSION)
+                    }
+                    @Suppress("DEPRECATION")
+                    startActivityForResult(intent, REQ_FOLDER_PICKER)
+                } catch (e: Exception) {
+                    pendingFolderRequestId = null
+                    notifyFolderPickError(requestId, e.message ?: "Could not open folder picker.")
+                }
+            }
+            return true
+        }
+
+        /** Page → native: read a chunk from a SAF content URI as base64. */
+        @JavascriptInterface
+        fun readFileChunk(requestId: String, uriString: String, offset: Long, length: Int): String {
+            return try {
+                synchronized(this@MainActivity) {
+                    val uri = Uri.parse(uriString)
+                    if (readStreamUri != uriString || readStream == null || offset < readStreamOffset) {
+                        try { readStream?.close() } catch (_: Exception) {}
+                        readStream = contentResolver.openInputStream(uri)
+                            ?: contentResolver.openAssetFileDescriptor(uri, "r")?.createInputStream()
+                        readStreamUri = uriString
+                        readStreamOffset = 0L
+                    }
+                    val input = readStream ?: return ""
+                    if (offset > readStreamOffset) {
+                        skipFully(input, offset - readStreamOffset)
+                        readStreamOffset = offset
+                    }
+                    val buf = ByteArray(length.coerceIn(0, 512 * 1024))
+                    var total = 0
+                    while (total < buf.size) {
+                        val r = input.read(buf, total, buf.size - total)
+                        if (r <= 0) break
+                        total += r
+                        if (total >= length) break
+                    }
+                    if (total <= 0) {
+                        ""
+                    } else {
+                        readStreamOffset += total.toLong()
+                        Base64.encodeToString(buf, 0, total, Base64.NO_WRAP)
+                    }
+                }
+            } catch (_: Exception) {
+                synchronized(this@MainActivity) {
+                    try { readStream?.close() } catch (_: Exception) {}
+                    readStream = null
+                    readStreamUri = null
+                    readStreamOffset = 0L
+                }
+                ""
+            }
+        }
+
+        /** Page → native: release any native state for a folder pick. */
+        @JavascriptInterface
+        fun releaseFolderPick(requestId: String) {
+            synchronized(this@MainActivity) {
+                try { readStream?.close() } catch (_: Exception) {}
+                readStream = null
+                readStreamUri = null
+                readStreamOffset = 0L
+            }
+        }
     }
 
     /**
@@ -271,6 +356,29 @@ class MainActivity : Activity() {
                 null
             }
             callback.onReceiveValue(uris)
+            return
+        }
+        if (requestCode == REQ_FOLDER_PICKER) {
+            val reqId = pendingFolderRequestId
+            pendingFolderRequestId = null
+            if (reqId == null) return
+            if (resultCode != RESULT_OK || data?.data == null) {
+                notifyFolderPickCancelled(reqId)
+                return
+            }
+            val treeUri = data.data!!
+            try {
+                val flags = (data.flags and (Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION))
+                try { contentResolver.takePersistableUriPermission(treeUri, flags) } catch (_: Exception) {}
+            } catch (_: Exception) {}
+            Thread {
+                try {
+                    val result = collectFolderFiles(treeUri)
+                    notifyFolderPicked(reqId, result.first, result.second.toString())
+                } catch (e: Exception) {
+                    notifyFolderPickError(reqId, e.message ?: "Could not read folder.")
+                }
+            }.start()
             return
         }
         if (requestCode != REQ_SCAN || resultCode != RESULT_OK) return
@@ -323,6 +431,100 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun skipFully(input: java.io.InputStream, offset: Long) {
+        var remaining = offset
+        while (remaining > 0) {
+            val skipped = input.skip(remaining)
+            if (skipped > 0) {
+                remaining -= skipped
+                continue
+            }
+            val b = input.read()
+            if (b == -1) break
+            remaining -= 1
+        }
+    }
+
+    private fun notifyFolderPickError(requestId: String, message: String) {
+        notifyPage("onFolderPickError(${JSONObject.quote(requestId)}, ${JSONObject.quote(message)})")
+    }
+
+    private fun notifyFolderPickCancelled(requestId: String) {
+        notifyPage("onFolderPickCancelled(${JSONObject.quote(requestId)})")
+    }
+
+    private fun notifyFolderPicked(requestId: String, rootName: String, filesJson: String) {
+        notifyPage(
+            "onFolderPicked(${JSONObject.quote(requestId)}, ${JSONObject.quote(rootName)}, ${JSONObject.quote(filesJson)})",
+        )
+    }
+
+    private fun queryDocumentName(uri: Uri): String? {
+        val projection = arrayOf(DocumentsContract.Document.COLUMN_DISPLAY_NAME)
+        return contentResolver.query(uri, projection, null, null, null)?.use { cursor ->
+            val idx = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_DISPLAY_NAME)
+            if (idx >= 0 && cursor.moveToFirst()) cursor.getString(idx) else null
+        }
+    }
+
+    private fun collectFolderFiles(treeUri: Uri): Pair<String, JSONArray> {
+        val rootDocId = DocumentsContract.getTreeDocumentId(treeUri)
+        val rootName = queryDocumentName(
+            DocumentsContract.buildDocumentUriUsingTree(treeUri, rootDocId),
+        ) ?: "folder"
+        val files = JSONArray()
+        var total: Long = 0
+        val stack = ArrayDeque<Pair<String, String>>() // (docId, prefix)
+        stack.addLast(rootDocId to "")
+
+        while (stack.isNotEmpty()) {
+            val (docId, prefix) = stack.removeFirst()
+            val childrenUri = DocumentsContract.buildChildDocumentsUriUsingTree(treeUri, docId)
+            val projection = arrayOf(
+                DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+                DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+                DocumentsContract.Document.COLUMN_MIME_TYPE,
+                DocumentsContract.Document.COLUMN_SIZE,
+            )
+            contentResolver.query(childrenUri, projection, null, null, null)?.use { cursor ->
+                val idIdx = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_DOCUMENT_ID)
+                val nameIdx = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_DISPLAY_NAME)
+                val mimeIdx = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_MIME_TYPE)
+                val sizeIdx = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_SIZE)
+                while (cursor.moveToNext()) {
+                    val childId = if (idIdx >= 0) cursor.getString(idIdx) else continue
+                    val name = if (nameIdx >= 0) cursor.getString(nameIdx) ?: "file" else "file"
+                    val mime = if (mimeIdx >= 0) cursor.getString(mimeIdx) else null
+                    val size = if (sizeIdx >= 0 && !cursor.isNull(sizeIdx)) cursor.getLong(sizeIdx) else 0L
+                    val relPath = if (prefix.isEmpty()) name else "$prefix/$name"
+                    if (mime == DocumentsContract.Document.MIME_TYPE_DIR) {
+                        stack.addLast(childId to relPath)
+                    } else {
+                        if (files.length() >= MAX_FOLDER_FILES) {
+                            throw IllegalStateException("Folder has too many files (max $MAX_FOLDER_FILES).")
+                        }
+                        total += size.coerceAtLeast(0)
+                        if (total > MAX_FOLDER_TOTAL_BYTES) {
+                            throw IllegalStateException("Folder is too large to send.")
+                        }
+                        val fileUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, childId)
+                        val obj = JSONObject()
+                        obj.put("name", name)
+                        obj.put("size", size.coerceAtLeast(0))
+                        obj.put("path", relPath)
+                        obj.put("uri", fileUri.toString())
+                        files.put(obj)
+                    }
+                }
+            }
+        }
+
+        if (files.length() == 0) {
+            throw IllegalStateException("No files found in the selected folder.")
+        }
+        return Pair(rootName, files)
+    }
+
     /** Native → page: `window.HotMicNative.<js>`. */
     fun notifyPage(js: String) {
         runOnUiThread {
@@ -339,5 +541,8 @@ class MainActivity : Activity() {
         private const val REQ_NOTIFICATIONS = 1001
         private const val REQ_SCAN = 1002
         private const val REQ_FILE_CHOOSER = 1003
+        private const val REQ_FOLDER_PICKER = 1004
+        private const val MAX_FOLDER_FILES = 2000
+        private const val MAX_FOLDER_TOTAL_BYTES = 2L * 1024L * 1024L * 1024L
     }
 }

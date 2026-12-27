@@ -1,5 +1,10 @@
 import { zipSync } from "fflate";
 import type { DataConnection } from "peerjs";
+import {
+  type NativePickedFile,
+  readNativeFileChunk,
+  releaseNativeFolderPick,
+} from "../lib/bridge";
 import { logger } from "../lib/logger";
 import {
   bindFileConnection,
@@ -87,6 +92,7 @@ interface PendingIncoming {
 interface OutgoingState {
   recordId: string;
   files: File[];
+  native?: { requestId: string; files: NativePickedFile[] };
   items: FileOfferItem[];
   cancelled: boolean;
   sending: boolean;
@@ -248,7 +254,10 @@ async function closeIncoming(
 function cleanupTransfer(id: string): void {
   clearOfferTimer(id);
   const out = outgoing.get(id);
-  if (out) out.cancelled = true;
+  if (out) {
+    out.cancelled = true;
+    if (out.native) releaseNativeFolderPick(out.native.requestId);
+  }
   outgoing.delete(id);
   const inc = incoming.get(id);
   if (inc) {
@@ -365,6 +374,97 @@ function normalizePickedFiles(fileList: File[]): {
       ? first?.name || "file"
       : `${items.length} files`;
   return { files, items, totalSize, name, isFolder: folder };
+}
+
+export function offerNativeFolder(
+  peerId: string,
+  requestId: string,
+  rootName: string,
+  nativeFiles: NativePickedFile[],
+): void {
+  const ctx = getCtx();
+  if (!ctx) {
+    toast("Not connected.");
+    return;
+  }
+  if (peerId === ctx.peer.id) return;
+  const peer = roster.value[peerId];
+  if (!peer || peer.online === false) {
+    toast("That person is not connected.");
+    return;
+  }
+  if (!nativeFiles || nativeFiles.length === 0) {
+    toast("No files to send.");
+    releaseNativeFolderPick(requestId);
+    return;
+  }
+
+  const items: FileOfferItem[] = nativeFiles.map((f) => ({
+    name: f.name || f.path.split("/").pop() || "file",
+    size: f.size,
+    path: sanitizePath(f.path || f.name),
+  }));
+  const totalSize = items.reduce((s, it) => s + it.size, 0);
+  const name = sanitizePath(rootName || "folder") || "folder";
+
+  if (totalSize > HARD_MAX_BYTES) {
+    toast(`Too large to send (${formatBytes(totalSize)}).`);
+    releaseNativeFolderPick(requestId);
+    return;
+  }
+  if (totalSize > SOFT_WARN_BYTES) {
+    toast(`Large transfer (${formatBytes(totalSize)}) — may take a while.`);
+  }
+
+  const transferId = uid();
+  const record: TransferRecord = {
+    id: transferId,
+    peerId,
+    peerName: peer.name,
+    direction: "out",
+    name,
+    totalSize,
+    files: items,
+    status: "offering",
+    bytes: 0,
+    isFolder: true,
+  };
+  outgoing.set(transferId, {
+    recordId: transferId,
+    files: [],
+    native: { requestId, files: nativeFiles },
+    items,
+    cancelled: false,
+    sending: false,
+  });
+  upsertTransfer(record);
+
+  const ok = sendTo(ctx, peerId, {
+    type: "file-offer",
+    transferId,
+    name,
+    totalSize,
+    files: items,
+  });
+  if (!ok) {
+    cleanupTransfer(transferId);
+    upsertTransfer({ ...record, status: "failed", error: "Peer is not reachable." });
+    return;
+  }
+
+  clearOfferTimer(transferId);
+  const timer = window.setTimeout(() => {
+    offerTimers.delete(transferId);
+    const rec = transfers.value[transferId];
+    if (rec?.status === "offering") {
+      cleanupTransfer(transferId);
+      patchTransfer(transferId, {
+        status: "failed",
+        error: "No response (peer may not support file transfer).",
+      });
+    }
+  }, OFFER_TIMEOUT_MS);
+  offerTimers.set(transferId, timer);
 }
 
 export function offerFiles(peerId: string, fileList: File[]): void {
@@ -846,25 +946,28 @@ async function sendTransferFiles(
       await new Promise<void>((r) => window.setTimeout(r, 0));
     };
 
-    for (let i = 0; i < out.files.length; i++) {
+    const totalCount = out.native ? out.native.files.length : out.files.length;
+    for (let i = 0; i < totalCount; i++) {
       if (out.cancelled) throw new Error("Cancelled.");
-      const file = out.files[i];
       const item = out.items[i];
-      if (!file) continue;
-      const path = item?.path || file.name;
-      const name = item?.name || file.name;
+      const nativeFile = out.native?.files[i];
+      const file = out.files[i];
+      if (!item && !file && !nativeFile) continue;
+      const size = nativeFile?.size ?? file?.size ?? item?.size ?? 0;
+      const name = item?.name || nativeFile?.name || file?.name || "file";
+      const path = item?.path || nativeFile?.path || file?.name || name;
       // send file start meta
       conn.send({
         t: "fs",
         id: out.recordId,
         i,
-        size: file.size,
+        size,
         name,
         path,
       } satisfies FileMetaMsg);
 
       let offset = 0;
-      while (offset < file.size) {
+      while (offset < size) {
         if (out.cancelled) throw new Error("Cancelled.");
         if (!conn.open) throw new Error("Connection lost during transfer.");
 
@@ -875,8 +978,20 @@ async function sendTransferFiles(
           lastYieldAt = Date.now();
         }
 
-        const end = Math.min(offset + CHUNK_SIZE, file.size);
-        const buf = await file.slice(offset, end).arrayBuffer();
+        const end = Math.min(offset + CHUNK_SIZE, size);
+        let buf: ArrayBuffer;
+        if (nativeFile && out.native) {
+          const bytes = readNativeFileChunk(out.native.requestId, nativeFile.uri, offset, end - offset);
+          if (bytes.byteLength === 0 && end - offset > 0) {
+            throw new Error("Could not read file from device.");
+          }
+          const ab = new ArrayBuffer(bytes.byteLength);
+          new Uint8Array(ab).set(bytes);
+          buf = ab;
+        } else {
+          if (!file) throw new Error("Missing file source.");
+          buf = await file.slice(offset, end).arrayBuffer();
+        }
         conn.send(buf);
         offset = end;
         bytesSent += buf.byteLength;
@@ -908,6 +1023,7 @@ async function sendTransferFiles(
       bytes: rec.totalSize,
       error: undefined,
     });
+    if (out.native) releaseNativeFolderPick(out.native.requestId);
     outgoing.delete(out.recordId);
   } catch (err) {
     if (out.cancelled) return;

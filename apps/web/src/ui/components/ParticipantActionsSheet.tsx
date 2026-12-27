@@ -1,4 +1,5 @@
 import { useRef } from "preact/hooks";
+import { canPickFolderNative, pickFolderNative } from "../../lib/bridge";
 import { kickParticipant } from "../../session";
 import {
   isHost,
@@ -8,7 +9,7 @@ import {
   sheetPeerId,
   toast,
 } from "../../state/store";
-import { offerFiles } from "../../transfer/transferManager";
+import { offerFiles, offerNativeFolder } from "../../transfer/transferManager";
 import { FileIcon, FolderIcon } from "./icons";
 import { Sheet } from "./Sheet";
 
@@ -45,9 +46,25 @@ export function ParticipantActionsSheet() {
     filesInput.current?.click();
   };
 
-  const pickFolder = () => {
+  const pickFolder = async () => {
     if (!canSend) {
       toast("That person is not connected.");
+      return;
+    }
+    if (canPickFolderNative()) {
+      try {
+        const pick = await pickFolderNative();
+        if (pick.files.length === 0) {
+          toast("No files found in the selected folder.");
+          return;
+        }
+        offerNativeFolder(peerId, pick.requestId, pick.rootName, pick.files);
+        close();
+        sheet.value = "transfers";
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : "Could not pick folder.";
+        if (!/cancel/i.test(msg)) toast(msg);
+      }
       return;
     }
     folderInput.current?.click();
@@ -94,7 +111,7 @@ export function ParticipantActionsSheet() {
 
             <button
               type="button"
-              onClick={pickFolder}
+              onClick={() => void pickFolder()}
               disabled={!canSend}
               class="flex w-full items-center gap-3 rounded-2xl border border-line bg-panel-2/60 px-4 py-3 text-left active:scale-[0.99] disabled:opacity-40"
             >

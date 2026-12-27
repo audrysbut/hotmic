@@ -28,12 +28,48 @@ interface AndroidBridge {
   muteChanged(muted: boolean): boolean;
   /** Opens the native full-screen QR scanner (ScanActivity). */
   startQrScan(): boolean;
+  /** Opens native SAF folder picker (Android). */
+  pickFolder?(requestId: string): boolean;
+  /** Reads a file chunk as base64 (Android SAF picked file). */
+  readFileChunk?(
+    requestId: string,
+    uri: string,
+    offset: number,
+    length: number,
+  ): string;
+  /** Releases native folder-pick state for a request. */
+  releaseFolderPick?(requestId: string): void;
 }
+
+export interface NativePickedFile {
+  name: string;
+  size: number;
+  path: string;
+  uri: string;
+}
+
+export interface NativeFolderPickResult {
+  requestId: string;
+  rootName: string;
+  files: NativePickedFile[];
+}
+
+type FolderPickPending = {
+  resolve: (v: NativeFolderPickResult) => void;
+  reject: (e: Error) => void;
+};
+
+const pendingFolderPicks = new Map<string, FolderPickPending>();
 
 export function androidBridge(): AndroidBridge | null {
   return (
     (globalThis as { HotMicAndroid?: AndroidBridge }).HotMicAndroid ?? null
   );
+}
+
+export function canPickFolderNative(): boolean {
+  const b = androidBridge();
+  return !!b && typeof b.pickFolder === "function";
 }
 
 /** True when the ControlBar's speaker toggle should be shown. */
@@ -43,6 +79,90 @@ export function speakerToggleAvailable(): boolean {
   // Touch devices only: desktop picks outputs in the Device sheet instead.
   if (!globalThis.matchMedia?.("(pointer: coarse)").matches) return false;
   return outputDevices.value.some((d) => isSpeakerLabel(d.label));
+}
+
+function uid(): string {
+  if (typeof crypto !== "undefined" && crypto.randomUUID) {
+    return crypto.randomUUID();
+  }
+  return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+}
+
+function decodeBase64ToBytes(b64: string): Uint8Array {
+  const bin = atob(b64);
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+
+export async function pickFolderNative(): Promise<NativeFolderPickResult> {
+  const bridge = androidBridge();
+  if (!bridge?.pickFolder) {
+    throw new Error("Native folder picker is not available.");
+  }
+  const requestId = uid();
+  return await new Promise<NativeFolderPickResult>((resolve, reject) => {
+    pendingFolderPicks.set(requestId, { resolve, reject });
+    let started = false;
+    try {
+      started = !!bridge.pickFolder?.(requestId);
+    } catch (err) {
+      pendingFolderPicks.delete(requestId);
+      reject(err instanceof Error ? err : new Error("Could not open folder picker."));
+      return;
+    }
+    if (!started) {
+      pendingFolderPicks.delete(requestId);
+      reject(new Error("Could not open folder picker."));
+    }
+  });
+}
+
+export function readNativeFileChunk(
+  requestId: string,
+  uri: string,
+  offset: number,
+  length: number,
+): Uint8Array {
+  const bridge = androidBridge();
+  if (!bridge?.readFileChunk) {
+    throw new Error("Native file reading is not available.");
+  }
+  const b64 = bridge.readFileChunk(requestId, uri, offset, length);
+  if (typeof b64 !== "string" || b64.length === 0) {
+    return new Uint8Array(0);
+  }
+  return decodeBase64ToBytes(b64);
+}
+
+export function releaseNativeFolderPick(requestId: string): void {
+  const bridge = androidBridge();
+  try {
+    bridge?.releaseFolderPick?.(requestId);
+  } catch {
+    /* ignore */
+  }
+}
+
+function normalizePickedFiles(raw: unknown): NativePickedFile[] {
+  if (!Array.isArray(raw)) return [];
+  const out: NativePickedFile[] = [];
+  for (const item of raw) {
+    if (typeof item !== "object" || item === null) continue;
+    const r = item as Record<string, unknown>;
+    if (
+      typeof r.name !== "string" ||
+      typeof r.size !== "number" ||
+      !Number.isFinite(r.size) ||
+      r.size < 0 ||
+      typeof r.path !== "string" ||
+      typeof r.uri !== "string"
+    ) {
+      continue;
+    }
+    out.push({ name: r.name, size: r.size, path: r.path, uri: r.uri });
+  }
+  return out;
 }
 
 /** Flip the persisted loudspeaker preference; effects apply it. */
@@ -61,6 +181,9 @@ export function initBridgeReporting(): void {
       toggleMute(): void;
       hangUp(): void;
       onScannedCode(raw: string): void;
+      onFolderPicked(requestId: string, rootName: string, filesJson: string): void;
+      onFolderPickCancelled(requestId: string): void;
+      onFolderPickError(requestId: string, message: string): void;
     };
   };
   target.HotMicNative = {
@@ -80,6 +203,30 @@ export function initBridgeReporting(): void {
       }
       prefillCode.value = code; // HomeScreen reacts (fills + auto-joins)
       logger.info("scanned code", code);
+    },
+    onFolderPicked(requestId: string, rootName: string, filesJson: string) {
+      const pending = pendingFolderPicks.get(requestId);
+      if (!pending) return;
+      pendingFolderPicks.delete(requestId);
+      try {
+        const parsed = JSON.parse(filesJson) as unknown;
+        const files = normalizePickedFiles(parsed);
+        pending.resolve({ requestId, rootName: rootName || "folder", files });
+      } catch (err) {
+        pending.reject(err instanceof Error ? err : new Error("Invalid folder pick result."));
+      }
+    },
+    onFolderPickCancelled(requestId: string) {
+      const pending = pendingFolderPicks.get(requestId);
+      if (!pending) return;
+      pendingFolderPicks.delete(requestId);
+      pending.reject(new Error("Folder selection cancelled."));
+    },
+    onFolderPickError(requestId: string, message: string) {
+      const pending = pendingFolderPicks.get(requestId);
+      if (!pending) return;
+      pendingFolderPicks.delete(requestId);
+      pending.reject(new Error(message || "Folder selection failed."));
     },
   };
 
