@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "preact/hooks";
+import { useState } from "preact/hooks";
 import { flipLocalCamera } from "../../session";
 import {
   cameraFacing,
@@ -9,39 +9,21 @@ import {
   speaking,
 } from "../../state/store";
 import type { Participant } from "../../state/types";
-import { FlipCameraIcon, MicOffIcon } from "./icons";
+import { FlipCameraIcon, MicOffIcon, MoreIcon } from "./icons";
 import { SpeakingRing } from "./SpeakingRing";
 import { VideoSurface } from "./VideoSurface";
 
 interface Props {
   p: Participant;
-  /** Host-only: render the kick control (never offered for yourself). */
-  canKick?: boolean;
-  onKick?: () => void;
+  onSelect?: () => void;
 }
 
 /**
  * Participant tile. Renders live camera video when the participant is sharing,
- * otherwise the avatar. Hosts get a small ✕ (top-right) with two-tap confirm.
+ * otherwise the avatar. Tap the action button to open per-participant actions.
  */
-export function ParticipantTile({ p, canKick, onKick }: Props) {
-  const [confirmKick, setConfirmKick] = useState(false);
+export function ParticipantTile({ p, onSelect }: Props) {
   const [flipping, setFlipping] = useState(false);
-  const timer = useRef(0);
-
-  useEffect(() => () => window.clearTimeout(timer.current), []);
-
-  const onKickTap = () => {
-    if (!onKick) return;
-    if (!confirmKick) {
-      setConfirmKick(true);
-      timer.current = window.setTimeout(() => setConfirmKick(false), 2500);
-      return;
-    }
-    window.clearTimeout(timer.current);
-    setConfirmKick(false);
-    onKick();
-  };
 
   const isSelf = p.id === selfId.value;
   const online = p.online !== false;
@@ -78,26 +60,37 @@ export function ParticipantTile({ p, canKick, onKick }: Props) {
   };
 
   return (
+    // biome-ignore lint/a11y/noStaticElementInteractions: card is an intentional click target; nested buttons stop propagation
     <div
+      role={onSelect ? "button" : undefined}
+      tabIndex={onSelect ? 0 : undefined}
+      onClick={onSelect}
+      onKeyDown={(e) => {
+        if (!onSelect) return;
+        if (e.target !== e.currentTarget) return;
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          onSelect();
+        }
+      }}
       class={[
         "relative flex flex-col items-center gap-2 rounded-2xl border border-line bg-panel transition-opacity",
         hasVideo ? "h-full min-h-0 overflow-hidden p-0" : "p-4",
         online ? "" : "opacity-50",
+        onSelect ? "cursor-pointer active:scale-[0.99]" : "",
       ].join(" ")}
     >
-      {canKick && (
+      {onSelect && (
         <button
           type="button"
-          aria-label={confirmKick ? `Confirm kick ${p.name}` : `Kick ${p.name}`}
-          onClick={onKickTap}
-          class={[
-            "absolute right-2 top-2 z-20 grid h-7 place-items-center rounded-full border px-2 text-[11px] font-semibold leading-none active:scale-95",
-            confirmKick
-              ? "border-danger bg-danger text-white"
-              : "border-line bg-panel-2/90 text-slate-300 backdrop-blur",
-          ].join(" ")}
+          aria-label={`Actions for ${isSelf ? "yourself" : p.name}`}
+          onClick={(e) => {
+            e.stopPropagation();
+            onSelect();
+          }}
+          class="absolute right-2 top-2 z-20 grid h-8 w-8 place-items-center rounded-full border border-line bg-panel-2/90 text-slate-300 backdrop-blur active:scale-95"
         >
-          {confirmKick ? "Kick?" : "✕"}
+          <MoreIcon size={16} />
         </button>
       )}
 
@@ -127,7 +120,10 @@ export function ParticipantTile({ p, canKick, onKick }: Props) {
               type="button"
               aria-label="Switch camera"
               disabled={flipping}
-              onClick={() => void onFlip()}
+              onClick={(e) => {
+                e.stopPropagation();
+                void onFlip();
+              }}
               class="absolute bottom-12 right-2 z-20 grid h-9 w-9 place-items-center rounded-full border border-white/20 bg-black/45 text-white backdrop-blur active:scale-95 disabled:opacity-50"
             >
               <FlipCameraIcon size={18} />

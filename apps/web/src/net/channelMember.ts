@@ -10,6 +10,10 @@ import {
   setParticipantOnline,
 } from "../state/store";
 import {
+  handleFileControlMessage,
+  handleIncomingFileConnection,
+} from "../transfer/transferManager";
+import {
   bindConnection,
   closeQuietly,
   evictParticipant,
@@ -20,6 +24,8 @@ import {
 } from "./connection";
 import {
   connectionMetadata,
+  isControlConnection,
+  isFileConnection,
   parseMessage,
   type SessionContext,
 } from "./protocol";
@@ -33,6 +39,14 @@ import {
 export function setupMember(ctx: SessionContext): void {
   ctx.peer.on("connection", (conn) => {
     if (rejectForeign(conn)) return;
+    if (isFileConnection(conn)) {
+      handleIncomingFileConnection(ctx, conn);
+      return;
+    }
+    if (!isControlConnection(conn)) {
+      closeQuietly(conn);
+      return;
+    }
     bindMemberConnection(ctx, conn);
   });
 }
@@ -167,6 +181,14 @@ function handleMemberData(
       evictParticipant(ctx, msg.id);
       break;
     }
+    case "file-offer":
+    case "file-accept":
+    case "file-reject":
+    case "file-cancel":
+    case "file-done":
+    case "file-error":
+      handleFileControlMessage(ctx, conn.peer, msg);
+      break;
     default:
       // `join` is host-only traffic.
       break;

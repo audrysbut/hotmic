@@ -34,6 +34,11 @@ export const runtime = {
   lastAttempt: null as JoinAttempt | null,
 };
 
+let onTeardown: (() => void) | null = null;
+export function setOnTeardown(handler: (() => void) | null): void {
+  onTeardown = handler;
+}
+
 /** Remove any previous self entry before adopting a new peer id (retries). */
 export function clearSelf(): void {
   const old = selfId.value;
@@ -75,6 +80,8 @@ export function teardownPeerOnly(): void {
   teardownCallManager();
   detachAllRemote();
   if (runtime.ctx) {
+    for (const conn of runtime.ctx.fileConns.values()) closeQuietly(conn);
+    runtime.ctx.fileConns.clear();
     for (const conn of runtime.ctx.conns.values()) closeQuietly(conn);
     runtime.ctx.conns.clear();
     try {
@@ -87,6 +94,7 @@ export function teardownPeerOnly(): void {
 }
 
 export function teardown(): void {
+  onTeardown?.();
   teardownPeerOnly();
   clearRetryTimer();
   runtime.pendingJoin = null;

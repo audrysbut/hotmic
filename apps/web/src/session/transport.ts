@@ -62,7 +62,11 @@ export function wirePeer(
   peer: Peer,
   onCloseWhileConnected: () => void,
 ): SessionContext {
-  const context: SessionContext = { peer, conns: new Map() };
+  const context: SessionContext = {
+    peer,
+    conns: new Map(),
+    fileConns: new Map(),
+  };
   runtime.ctx = context;
   runtime.sessionActive = true;
 

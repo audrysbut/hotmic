@@ -1,7 +1,7 @@
 {
   "name": "@hotmic/web",
   "private": true,
-  "version": "0.1.4",
+  "version": "0.1.5",
   "type": "module",
   "description": "HotMic web — P2P squad voice chat (Bun + Vite + Preact + TS + PeerJS)",
   "scripts": {
@@ -16,6 +16,7 @@
   },
   "dependencies": {
     "@preact/signals": "^2.12.0",
+    "fflate": "^0.8.4",
     "peerjs": "^1.5.5",
     "preact": "^11.3.0",
     "qrcode": "^1.5.4"

@@ -225,3 +225,60 @@ export function HotMicLogo({ size = 40, class: cls }: IconProps) {
     </svg>
   );
 }
+
+export function MoreIcon({ size = 24, class: cls }: IconProps) {
+  return (
+    <svg {...svgProps(size)} aria-hidden="true" class={cls}>
+      <circle cx="5" cy="12" r="1.5" fill="currentColor" stroke="none" />
+      <circle cx="12" cy="12" r="1.5" fill="currentColor" stroke="none" />
+      <circle cx="19" cy="12" r="1.5" fill="currentColor" stroke="none" />
+    </svg>
+  );
+}
+
+export function FileIcon({ size = 24, class: cls }: IconProps) {
+  return (
+    <svg {...svgProps(size)} aria-hidden="true" class={cls}>
+      <path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z" />
+      <path d="M14 2v4a2 2 0 0 0 2 2h4" />
+    </svg>
+  );
+}
+
+export function FolderIcon({ size = 24, class: cls }: IconProps) {
+  return (
+    <svg {...svgProps(size)} aria-hidden="true" class={cls}>
+      <path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z" />
+    </svg>
+  );
+}
+
+export function DownloadIcon({ size = 24, class: cls }: IconProps) {
+  return (
+    <svg {...svgProps(size)} aria-hidden="true" class={cls}>
+      <path d="M12 3v12" />
+      <path d="m7 11 5 5 5-5" />
+      <path d="M5 19h14" />
+    </svg>
+  );
+}
+
+export function SendFileIcon({ size = 24, class: cls }: IconProps) {
+  return (
+    <svg {...svgProps(size)} aria-hidden="true" class={cls}>
+      <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z" />
+      <path d="M14 2v4a2 2 0 0 0 2 2h4" />
+      <path d="m10 13 2-2 2 2" />
+      <path d="M12 11v6" />
+    </svg>
+  );
+}
+
+export function XIcon({ size = 24, class: cls }: IconProps) {
+  return (
+    <svg {...svgProps(size)} aria-hidden="true" class={cls}>
+      <path d="M18 6 6 18" />
+      <path d="m6 6 12 12" />
+    </svg>
+  );
+}

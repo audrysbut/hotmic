@@ -1,27 +1,14 @@
 import type { ComponentChildren } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
-import { speakerToggleAvailable, toggleSpeaker } from "../../lib/bridge";
-import { pipSupported } from "../../lib/pip";
-import { togglePip } from "../../lib/pipController";
 import { leaveChannel, setLocalCamera, setLocalMuted } from "../../session";
-import { pipEnabled } from "../../state/pip";
-import {
-  cameraOn,
-  muted,
-  remoteVideoStreams,
-  sheet,
-  speakerOn,
-} from "../../state/store";
+import { activeTransferCount, cameraOn, muted, sheet } from "../../state/store";
 import {
   CameraIcon,
   CameraOffIcon,
-  DevicesIcon,
   LeaveIcon,
   MicIcon,
   MicOffIcon,
-  PipIcon,
-  SpeakerIcon,
-  VolumeIcon,
+  MoreIcon,
 } from "./icons";
 
 function MuteButton() {
@@ -50,19 +37,21 @@ function BarButton({
   children,
   danger,
   active,
+  badge,
 }: {
   label: string;
   onClick: () => void;
   children: ComponentChildren;
   danger?: boolean;
   active?: boolean;
+  badge?: number;
 }) {
   return (
     <button
       type="button"
       onClick={onClick}
       class={[
-        "flex h-16 flex-1 flex-col items-center justify-center gap-1 rounded-2xl border text-xs font-semibold active:scale-95",
+        "relative flex h-16 flex-1 flex-col items-center justify-center gap-1 rounded-2xl border text-xs font-semibold active:scale-95",
         active
           ? "border-accent bg-accent/15 text-accent"
           : danger
@@ -72,6 +61,11 @@ function BarButton({
     >
       {children}
       {label}
+      {badge ? (
+        <span class="absolute right-2 top-2 grid min-w-5 place-items-center rounded-full bg-accent px-1 text-[10px] font-bold leading-5 text-surface">
+          {badge}
+        </span>
+      ) : null}
     </button>
   );
 }
@@ -126,34 +120,15 @@ export function ControlBar() {
   };
 
   return (
-    <div class="flex gap-2 px-4 pt-3 safe-bottom">
+    <div class="flex gap-2 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom,0px))]">
       <MuteButton />
       <CameraButton />
-      {speakerToggleAvailable() && (
-        <BarButton
-          label={speakerOn.value ? "Speaker On" : "Speaker Off"}
-          active={speakerOn.value}
-          onClick={toggleSpeaker}
-        >
-          <SpeakerIcon size={22} />
-        </BarButton>
-      )}
-      {pipSupported() &&
-        (pipEnabled.value ||
-          Object.keys(remoteVideoStreams.value).length > 0) && (
-          <BarButton
-            label={pipEnabled.value ? "PiP On" : "PiP"}
-            active={pipEnabled.value}
-            onClick={() => void togglePip()}
-          >
-            <PipIcon size={22} />
-          </BarButton>
-        )}
-      <BarButton label="Volume" onClick={() => (sheet.value = "volume")}>
-        <VolumeIcon size={22} />
-      </BarButton>
-      <BarButton label="Devices" onClick={() => (sheet.value = "devices")}>
-        <DevicesIcon size={22} />
+      <BarButton
+        label="More"
+        onClick={() => (sheet.value = "more")}
+        badge={activeTransferCount.value || undefined}
+      >
+        <MoreIcon size={22} />
       </BarButton>
       <BarButton
         label={confirmLeave ? "Tap again" : "Leave"}

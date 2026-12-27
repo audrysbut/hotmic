@@ -4,6 +4,10 @@ import { syncVideoCalls } from "../audio/videoCalls";
 import { logger } from "../lib/logger";
 import { addParticipant, roster } from "../state/store";
 import {
+  handleFileControlMessage,
+  handleIncomingFileConnection,
+} from "../transfer/transferManager";
+import {
   bindConnection,
   broadcast,
   closeQuietly,
@@ -14,6 +18,8 @@ import {
   rejectForeign,
 } from "./connection";
 import {
+  isControlConnection,
+  isFileConnection,
   type MemberInfo,
   type Message,
   parseMessage,
@@ -41,6 +47,14 @@ export function setupHost(ctx: SessionContext): void {
     if (rejectForeign(conn)) return;
     if (kickedIds.has(conn.peer)) {
       logger.info("refused connection from kicked peer", conn.peer);
+      closeQuietly(conn);
+      return;
+    }
+    if (isFileConnection(conn)) {
+      handleIncomingFileConnection(ctx, conn);
+      return;
+    }
+    if (!isControlConnection(conn)) {
       closeQuietly(conn);
       return;
     }
@@ -105,6 +119,14 @@ function handleHostData(
     case "hello":
       // A kicked id must not re-announce itself back into the roster.
       if (!kickedIds.has(msg.id)) handleHello(msg);
+      break;
+    case "file-offer":
+    case "file-accept":
+    case "file-reject":
+    case "file-cancel":
+    case "file-done":
+    case "file-error":
+      handleFileControlMessage(ctx, conn.peer, msg);
       break;
     default:
       // `welcome` / `joined` / `kick` are only ever sent by a host.

@@ -1,6 +1,13 @@
 import { computed, effect, signal } from "@preact/signals";
 import { resetPip } from "./pip";
-import type { Participant, Phase, SavedSession, Sheet, Toast } from "./types";
+import type {
+  Participant,
+  Phase,
+  SavedSession,
+  Sheet,
+  Toast,
+  TransferRecord,
+} from "./types";
 
 const LS = {
   name: "hotmic.name",
@@ -87,8 +94,48 @@ export const signalingDown = signal(false);
 /** Session found on load (survived a refresh) — offer it back before home. */
 export const pendingRestore = signal<SavedSession | null>(null);
 
+/** File transfers keyed by transfer id. */
+export const transfers = signal<Record<string, TransferRecord>>({});
+/** Peer whose action sheet is open (when sheet === "participant"). */
+export const sheetPeerId = signal<string | null>(null);
+
 export const participants = computed<Participant[]>(() =>
   Object.values(roster.value),
+);
+
+export const transferList = computed<TransferRecord[]>(() =>
+  Object.values(transfers.value).sort((a, b) => {
+    const order = (s: TransferRecord["status"]) => {
+      switch (s) {
+        case "incoming":
+          return 0;
+        case "transferring":
+        case "saving":
+        case "connecting":
+        case "offering":
+          return 1;
+        default:
+          return 2;
+      }
+    };
+    return order(a.status) - order(b.status);
+  }),
+);
+
+export const incomingTransferCount = computed<number>(
+  () =>
+    transferList.value.filter(
+      (t) => t.direction === "in" && t.status === "incoming",
+    ).length,
+);
+
+export const activeTransferCount = computed<number>(
+  () =>
+    transferList.value.filter((t) =>
+      ["offering", "connecting", "transferring", "saving", "incoming"].includes(
+        t.status,
+      ),
+    ).length,
 );
 
 export function volumeOf(id: string): number {
@@ -205,6 +252,36 @@ export function toast(text: string): void {
   }, 2600);
 }
 
+export function upsertTransfer(t: TransferRecord): void {
+  transfers.value = { ...transfers.value, [t.id]: t };
+}
+
+export function patchTransfer(
+  id: string,
+  patch: Partial<TransferRecord>,
+): void {
+  const cur = transfers.value[id];
+  if (!cur) return;
+  transfers.value = { ...transfers.value, [id]: { ...cur, ...patch } };
+}
+
+export function removeTransfer(id: string): void {
+  if (!(id in transfers.value)) return;
+  const next = { ...transfers.value };
+  delete next[id];
+  transfers.value = next;
+}
+
+export function clearTransfers(): void {
+  if (Object.keys(transfers.value).length === 0) return;
+  transfers.value = {};
+}
+
+export function openParticipantSheet(peerId: string): void {
+  sheetPeerId.value = peerId;
+  sheet.value = "participant";
+}
+
 export function resetSession(): void {
   roster.value = {};
   speaking.value = {};
@@ -218,6 +295,8 @@ export function resetSession(): void {
   cameraFacing.value = "user";
   localVideoStream.value = null;
   remoteVideoStreams.value = {};
+  transfers.value = {};
+  sheetPeerId.value = null;
   inviteOpen.value = false;
   sheet.value = "none";
   errorMsg.value = null;

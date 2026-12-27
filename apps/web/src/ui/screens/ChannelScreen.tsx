@@ -1,8 +1,10 @@
-import { kickParticipant } from "../../session";
+import { useEffect, useRef } from "preact/hooks";
 import {
   channelCode,
+  incomingTransferCount,
   inviteOpen,
   isHost,
+  openParticipantSheet,
   participants,
   selfId,
   sheet,
@@ -11,9 +13,12 @@ import {
 import { ControlBar } from "../components/ControlBar";
 import { DeviceSheet } from "../components/DeviceSheet";
 import { InvitePanel } from "../components/Invite";
-import { HotMicLogo, QrIcon } from "../components/icons";
+import { DownloadIcon, HotMicLogo, QrIcon } from "../components/icons";
+import { MoreSheet } from "../components/MoreSheet";
+import { ParticipantActionsSheet } from "../components/ParticipantActionsSheet";
 import { ParticipantTile } from "../components/ParticipantTile";
 import { PipVideoHost } from "../components/PipVideoHost";
+import { TransfersSheet } from "../components/TransfersSheet";
 import { VolumeSheet } from "../components/VolumeSheet";
 import { useWakeLock } from "../hooks/useWakeLock";
 
@@ -40,6 +45,15 @@ export function ChannelScreen() {
   const showInvite = inviteOpen.value;
   const videoCount = parts.filter((p) => p.video).length;
   const videoMode = videoCount > 0;
+  const incoming = incomingTransferCount.value;
+  const prevIncoming = useRef(0);
+
+  useEffect(() => {
+    if (incoming > prevIncoming.current && sheet.value === "none") {
+      sheet.value = "transfers";
+    }
+    prevIncoming.current = incoming;
+  }, [incoming]);
 
   return (
     <div
@@ -54,25 +68,48 @@ export function ChannelScreen() {
         <span class="ml-2 font-mono text-xs tracking-[0.2em] text-accent">
           {channelCode.value}
         </span>
-        <button
-          type="button"
-          aria-pressed={showInvite}
-          aria-label={
-            showInvite ? "Hide invite QR code" : "Show invite QR code"
-          }
-          onClick={() => {
-            inviteOpen.value = !inviteOpen.value;
-          }}
-          class={[
-            "ml-auto flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-[11px] font-semibold active:scale-95",
-            showInvite
-              ? "border-accent/50 bg-accent/10 text-accent"
-              : "border-line bg-panel-2 text-slate-300",
-          ].join(" ")}
-        >
-          <QrIcon size={14} />
-          {showInvite ? "Hide QR" : "Invite"}
-        </button>
+        <div class="ml-auto flex items-center gap-2">
+          <button
+            type="button"
+            aria-label="Transfers"
+            onClick={() => {
+              sheet.value = sheet.value === "transfers" ? "none" : "transfers";
+            }}
+            class={[
+              "relative flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-[11px] font-semibold active:scale-95",
+              openSheet === "transfers"
+                ? "border-accent/50 bg-accent/10 text-accent"
+                : "border-line bg-panel-2 text-slate-300",
+            ].join(" ")}
+          >
+            <DownloadIcon size={14} />
+            <span class="hidden sm:inline">Files</span>
+            {incoming > 0 && (
+              <span class="grid min-w-4 place-items-center rounded-full bg-accent px-1 text-[9px] font-bold leading-4 text-surface">
+                {incoming}
+              </span>
+            )}
+          </button>
+          <button
+            type="button"
+            aria-pressed={showInvite}
+            aria-label={
+              showInvite ? "Hide invite QR code" : "Show invite QR code"
+            }
+            onClick={() => {
+              inviteOpen.value = !inviteOpen.value;
+            }}
+            class={[
+              "flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-[11px] font-semibold active:scale-95",
+              showInvite
+                ? "border-accent/50 bg-accent/10 text-accent"
+                : "border-line bg-panel-2 text-slate-300",
+            ].join(" ")}
+          >
+            <QrIcon size={14} />
+            {showInvite ? "Hide QR" : "Invite"}
+          </button>
+        </div>
       </header>
 
       {signalingDown.value && (
@@ -103,8 +140,11 @@ export function ChannelScreen() {
               <ParticipantTile
                 key={p.id}
                 p={p}
-                canKick={isHost.value && p.id !== selfId.value}
-                onKick={() => kickParticipant(p.id)}
+                onSelect={
+                  p.id === selfId.value
+                    ? undefined
+                    : () => openParticipantSheet(p.id)
+                }
               />
             ))}
           </div>
@@ -140,8 +180,11 @@ export function ChannelScreen() {
         <ControlBar />
       </footer>
 
+      {openSheet === "more" && <MoreSheet />}
       {openSheet === "devices" && <DeviceSheet />}
       {openSheet === "volume" && <VolumeSheet />}
+      {openSheet === "transfers" && <TransfersSheet />}
+      {openSheet === "participant" && <ParticipantActionsSheet />}
       <PipVideoHost />
     </div>
   );

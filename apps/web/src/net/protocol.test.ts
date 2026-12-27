@@ -115,4 +115,74 @@ describe("parseMessage", () => {
     expect(parseMessage(undefined)).toBeNull();
     expect(parseMessage([1, 2])).toBeNull();
   });
+
+  test("validates file-offer messages", () => {
+    expect(
+      parseMessage({
+        type: "file-offer",
+        transferId: "t1",
+        name: "photos",
+        totalSize: 123,
+        files: [{ name: "a.jpg", size: 123, path: "photos/a.jpg" }],
+      }),
+    ).toEqual({
+      type: "file-offer",
+      transferId: "t1",
+      name: "photos",
+      totalSize: 123,
+      files: [{ name: "a.jpg", size: 123, path: "photos/a.jpg" }],
+    });
+  });
+
+  test("drops malformed file-offer messages", () => {
+    expect(
+      parseMessage({
+        type: "file-offer",
+        transferId: "t1",
+        name: "x",
+        totalSize: 1,
+        files: [],
+      }),
+    ).toBeNull();
+    expect(
+      parseMessage({
+        type: "file-offer",
+        transferId: "",
+        name: "x",
+        totalSize: 1,
+        files: [{ name: "a", size: 1, path: "a" }],
+      }),
+    ).toBeNull();
+    expect(
+      parseMessage({
+        type: "file-offer",
+        transferId: "t1",
+        name: "x",
+        totalSize: -1,
+        files: [{ name: "a", size: 1, path: "a" }],
+      }),
+    ).toBeNull();
+  });
+
+  test("validates file-accept/reject/cancel/done/error", () => {
+    expect(parseMessage({ type: "file-accept", transferId: "t1" })).toEqual({
+      type: "file-accept",
+      transferId: "t1",
+    });
+    expect(
+      parseMessage({ type: "file-reject", transferId: "t1", reason: "nope" }),
+    ).toEqual({ type: "file-reject", transferId: "t1", reason: "nope" });
+    expect(parseMessage({ type: "file-cancel", transferId: "t1" })).toEqual({
+      type: "file-cancel",
+      transferId: "t1",
+    });
+    expect(parseMessage({ type: "file-done", transferId: "t1" })).toEqual({
+      type: "file-done",
+      transferId: "t1",
+    });
+    expect(
+      parseMessage({ type: "file-error", transferId: "t1", reason: "boom" }),
+    ).toEqual({ type: "file-error", transferId: "t1", reason: "boom" });
+    expect(parseMessage({ type: "file-error", transferId: "t1" })).toBeNull();
+  });
 });

@@ -38,6 +38,7 @@ import {
   setParticipantVideo,
   toast,
 } from "../state/store";
+import { cleanupAllTransfers } from "../transfer/transferManager";
 import { prepareMic, startLocalMonitor, warnIfNoAec } from "./mic";
 import {
   clearSelf,
@@ -147,6 +148,7 @@ export async function joinChannel(
 }
 
 export function leaveChannel(): void {
+  cleanupAllTransfers();
   teardown();
   clearSession();
   resetSession();

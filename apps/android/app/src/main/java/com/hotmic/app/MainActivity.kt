@@ -5,6 +5,7 @@ import android.annotation.SuppressLint
 import android.app.Activity
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.net.http.SslError
 import android.os.Build
 import android.os.Bundle
@@ -14,6 +15,7 @@ import android.webkit.JavascriptInterface
 import android.widget.FrameLayout
 import android.webkit.PermissionRequest
 import android.webkit.SslErrorHandler
+import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -34,6 +36,8 @@ class MainActivity : Activity() {
     private val speaker by lazy { SpeakerController(this) }
     /** The WebView's permission request waiting on Android permission dialogs. */
     private var pendingWebPermission: PermissionRequest? = null
+    /** File chooser callback for <input type="file"> inside the WebView. */
+    private var filePathCallback: ValueCallback<Array<Uri>>? = null
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -115,6 +119,28 @@ class MainActivity : Activity() {
                         pendingWebPermission = request
                         requestPermissions(needed.toTypedArray(), REQ_MEDIA)
                     }
+                }
+            }
+
+            override fun onShowFileChooser(
+                view: WebView,
+                callback: ValueCallback<Array<Uri>>,
+                fileChooserParams: FileChooserParams,
+            ): Boolean {
+                filePathCallback?.onReceiveValue(null)
+                filePathCallback = callback
+                return try {
+                    val intent = fileChooserParams.createIntent()
+                    if (fileChooserParams.mode == FileChooserParams.MODE_OPEN_MULTIPLE) {
+                        intent.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
+                    }
+                    @Suppress("DEPRECATION")
+                    startActivityForResult(intent, REQ_FILE_CHOOSER)
+                    true
+                } catch (_: Exception) {
+                    filePathCallback = null
+                    callback.onReceiveValue(null)
+                    false
                 }
             }
         }
@@ -235,6 +261,18 @@ class MainActivity : Activity() {
     @Suppress("DEPRECATION")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == REQ_FILE_CHOOSER) {
+            val callback = filePathCallback
+            filePathCallback = null
+            if (callback == null) return
+            val uris = if (resultCode == RESULT_OK) {
+                WebChromeClient.FileChooserParams.parseResult(resultCode, data)
+            } else {
+                null
+            }
+            callback.onReceiveValue(uris)
+            return
+        }
         if (requestCode != REQ_SCAN || resultCode != RESULT_OK) return
         val raw = data?.getStringExtra(ScanActivity.EXTRA_RESULT) ?: return
         webView.evaluateJavascript(
@@ -300,5 +338,6 @@ class MainActivity : Activity() {
         private const val REQ_MEDIA = 1000
         private const val REQ_NOTIFICATIONS = 1001
         private const val REQ_SCAN = 1002
+        private const val REQ_FILE_CHOOSER = 1003
     }
 }
