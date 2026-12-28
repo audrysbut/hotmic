@@ -1,18 +1,19 @@
+import {
+  readSession as readStoredSession,
+  removeSession,
+  writeSession,
+} from "../lib/storage";
 import type { SavedSession } from "./types";
 
 const SS_KEY = "hotmic.session";
 
 export function saveSession(s: SavedSession): void {
-  try {
-    sessionStorage.setItem(SS_KEY, JSON.stringify(s));
-  } catch {
-    /* private mode etc. */
-  }
+  writeSession(SS_KEY, JSON.stringify(s));
 }
 
 export function readSession(): SavedSession | null {
   try {
-    const raw = sessionStorage.getItem(SS_KEY);
+    const raw = readStoredSession(SS_KEY);
     if (!raw) return null;
     const s = JSON.parse(raw) as Partial<SavedSession>;
     if (
@@ -29,9 +30,5 @@ export function readSession(): SavedSession | null {
 }
 
 export function clearSession(): void {
-  try {
-    sessionStorage.removeItem(SS_KEY);
-  } catch {
-    /* ignore */
-  }
+  removeSession(SS_KEY);
 }

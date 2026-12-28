@@ -6,7 +6,15 @@
     "useIgnoreFile": true
   },
   "files": {
-    "includes": ["**", "!!**/dist"]
+    "includes": [
+      "**",
+      "!!**/dist",
+      "!!**/e2e/.cache",
+      "!!**/e2e/node_modules",
+      "!!**/e2e/allure-results",
+      "!!**/e2e/allure-report",
+      "!!**/e2e/test-results"
+    ]
   },
   "formatter": {
     "enabled": true,

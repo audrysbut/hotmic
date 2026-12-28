@@ -38,7 +38,7 @@ import {
   setParticipantVideo,
   toast,
 } from "../state/store";
-import { cleanupAllTransfers } from "../transfer/transferManager";
+import { initTransferManager } from "../transfer";
 import { prepareMic, startLocalMonitor, warnIfNoAec } from "./mic";
 import {
   clearSelf,
@@ -48,7 +48,7 @@ import {
   runtime,
   teardown,
 } from "./state";
-import { beginJoin, setOnKickedLeave, wirePeer } from "./transport";
+import { beginJoin, wirePeer } from "./transport";
 
 /**
  * Create a channel. `fixedCode` restores a previous channel after a refresh —
@@ -142,13 +142,13 @@ export async function joinChannel(
   if (!stream) return;
 
   runtime.pendingJoin = { code, name: trimmed };
+  runtime.onKicked = onKicked;
   runtime.joinAttempts = 0;
   runtime.joinDeadline = Date.now() + JOIN_TIMEOUT_MS;
-  await beginJoin(stream, code, trimmed, onKicked);
+  await beginJoin(stream, code, trimmed);
 }
 
 export function leaveChannel(): void {
-  cleanupAllTransfers();
   teardown();
   clearSession();
   resetSession();
@@ -260,7 +260,8 @@ function onKicked(): void {
   toast("The host removed you from this channel.");
 }
 
-setOnKickedLeave(onKicked);
+// Wire transfer hooks (peer-lost + teardown).
+initTransferManager();
 
 // Console support handle (see lib/diagnostics.ts).
 installDiagnostics(getPeer, () => runtime.joinAttempts);

@@ -11,26 +11,11 @@ import {
   replaceOutgoingVideoTrack,
   syncVideoCalls,
 } from "./videoCalls";
-
-function localVideo(): MediaStream | null {
-  return localVideoStream.value;
-}
-
-function videoTrack(stream: MediaStream | null): MediaStreamTrack | null {
-  return stream?.getVideoTracks()[0] ?? null;
-}
+import { localVideo, stopLocalVideoTracks, videoTrack } from "./videoShared";
 
 function stopTracks(stream: MediaStream | null): void {
   if (!stream) return;
   for (const t of stream.getTracks()) t.stop();
-}
-
-function stopLocalVideoTracks(): void {
-  const stream = localVideo();
-  if (stream) {
-    for (const t of stream.getTracks()) t.stop();
-  }
-  localVideoStream.value = null;
 }
 
 async function getVideoInputs(): Promise<MediaDeviceInfo[]> {

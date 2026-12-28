@@ -9,7 +9,7 @@ import {
   sheetPeerId,
   toast,
 } from "../../state/store";
-import { offerFiles, offerNativeFolder } from "../../transfer/transferManager";
+import { offerFiles, offerNativeFolder } from "../../transfer";
 import { FileIcon, FolderIcon } from "./icons";
 import { Sheet } from "./Sheet";
 
@@ -62,7 +62,8 @@ export function ParticipantActionsSheet() {
         close();
         sheet.value = "transfers";
       } catch (err) {
-        const msg = err instanceof Error ? err.message : "Could not pick folder.";
+        const msg =
+          err instanceof Error ? err.message : "Could not pick folder.";
         if (!/cancel/i.test(msg)) toast(msg);
       }
       return;

@@ -41,6 +41,28 @@ describe("parseMessage", () => {
     expect(parseMessage({ type: "welcome", members: "nope" })).toBeNull();
   });
 
+  test("bounds welcome members and peer ids", () => {
+    const members = Array.from({ length: 150 }, (_, i) => ({
+      id: `peer-${i}`,
+      name: `P${i}`,
+      muted: false,
+    }));
+    const msg = parseMessage({ type: "welcome", members });
+    expect(msg?.type).toBe("welcome");
+    if (msg?.type === "welcome") expect(msg.members).toHaveLength(100);
+
+    expect(
+      parseMessage({
+        type: "welcome",
+        members: [{ id: "x".repeat(129), name: "Ada", muted: false }],
+      }),
+    ).toEqual({ type: "welcome", members: [] });
+    expect(
+      parseMessage({ type: "mute", id: "x".repeat(129), muted: true }),
+    ).toBeNull();
+    expect(parseMessage({ type: "kick", id: "x".repeat(129) })).toBeNull();
+  });
+
   test("rejects a joined message with a malformed member", () => {
     expect(parseMessage({ type: "joined", member: { id: "a" } })).toBeNull();
     expect(
@@ -159,6 +181,15 @@ describe("parseMessage", () => {
         transferId: "t1",
         name: "x",
         totalSize: -1,
+        files: [{ name: "a", size: 1, path: "a" }],
+      }),
+    ).toBeNull();
+    expect(
+      parseMessage({
+        type: "file-offer",
+        transferId: "t1",
+        name: "x",
+        totalSize: 2,
         files: [{ name: "a", size: 1, path: "a" }],
       }),
     ).toBeNull();

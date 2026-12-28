@@ -1,9 +1,5 @@
 import { refreshDevices } from "../audio/devices";
-import {
-  acquireLocalStream,
-  hasEchoCancellation,
-  stopStream,
-} from "../audio/localStream";
+import { acquireLocalStream, hasEchoCancellation } from "../audio/localStream";
 import {
   resumeAudioContext,
   VoiceActivityMonitor,
@@ -14,15 +10,23 @@ import { runtime } from "./state";
 
 export function startLocalMonitor(stream: MediaStream): void {
   runtime.localMonitor?.stop();
-  runtime.localMonitor = new VoiceActivityMonitor(
-    stream,
-    () => {},
-    (level) => {
-      // RMS → display scale; speech typically lands around 0.05–0.25.
-      micLevel.value = Math.min(1, level * 4);
-    },
-  );
-  runtime.localMonitor.start();
+  runtime.localMonitor = null;
+  try {
+    const monitor = new VoiceActivityMonitor(
+      stream,
+      () => {},
+      (level) => {
+        // RMS → display scale; speech typically lands around 0.05–0.25.
+        micLevel.value = Math.min(1, level * 4);
+      },
+    );
+    monitor.start();
+    runtime.localMonitor = monitor;
+  } catch (err) {
+    // Voice-activity metering is optional; voice chat itself does not need it.
+    logger.warn("voice activity monitor unavailable", err);
+    micLevel.value = 0;
+  }
 }
 
 /** Surface it when the device can't do AEC — headphones are the workaround. */
@@ -42,7 +46,15 @@ export function warnIfNoAec(stream: MediaStream): void {
  */
 export async function prepareMic(): Promise<MediaStream | null> {
   phase.value = "requesting-mic";
-  await resumeAudioContext();
+  // Bound resumeAudioContext so a suspended headless audio sink cannot block forever
+  try {
+    await Promise.race([
+      resumeAudioContext(),
+      new Promise<void>((resolve) => setTimeout(resolve, 2000)),
+    ]);
+  } catch (err) {
+    logger.warn("audio context unavailable", err);
+  }
 
   let stream: MediaStream;
   try {
@@ -59,9 +71,4 @@ export async function prepareMic(): Promise<MediaStream | null> {
   void refreshDevices();
   warnIfNoAec(stream);
   return stream;
-}
-
-export function stopLocalStream(): void {
-  stopStream(runtime.localStream);
-  runtime.localStream = null;
 }

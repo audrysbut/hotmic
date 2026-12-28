@@ -1,3 +1,4 @@
+import { effect } from "@preact/signals";
 import { useEffect, useRef } from "preact/hooks";
 import { isInPip } from "../../lib/pip";
 import { closePip, markPipClosed, syncPip } from "../../lib/pipController";
@@ -7,7 +8,12 @@ import {
   pipPeerId,
   pipVideoEl,
 } from "../../state/pip";
-import { remoteVideoStreams, roster, speaking } from "../../state/store";
+import {
+  remoteVideoStreams,
+  roster,
+  selfId,
+  speaking,
+} from "../../state/store";
 
 /**
  * Fallback offscreen video element used for standard Video Picture-in-Picture.
@@ -66,16 +72,18 @@ export function PipVideoHost() {
     };
   }, []);
 
-  // Subscribe to signals by reading them during render, then sync imperatively.
-  pipEnabled.value;
-  pipPeerId.value;
-  remoteVideoStreams.value;
-  roster.value;
-  speaking.value;
-
   useEffect(() => {
-    syncPip();
-  });
+    return effect(() => {
+      // Track all inputs syncPip depends on, then sync imperatively.
+      pipEnabled.value;
+      pipPeerId.value;
+      remoteVideoStreams.value;
+      roster.value;
+      selfId.value;
+      speaking.value;
+      syncPip();
+    });
+  }, []);
 
   return (
     <video

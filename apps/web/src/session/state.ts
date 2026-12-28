@@ -29,6 +29,8 @@ export const runtime = {
   /** False while tearing down — stops reconnect/error handlers firing mid-destroy. */
   sessionActive: false,
   pendingJoin: null as { code: string; name: string } | null,
+  /** Handler invoked when the host kicks this participant (kept across retries). */
+  onKicked: null as (() => void) | null,
   joinDeadline: 0,
   joinAttempts: 0,
   lastAttempt: null as JoinAttempt | null,
@@ -98,6 +100,7 @@ export function teardown(): void {
   teardownPeerOnly();
   clearRetryTimer();
   runtime.pendingJoin = null;
+  runtime.onKicked = null;
   runtime.localMonitor?.stop();
   runtime.localMonitor = null;
 

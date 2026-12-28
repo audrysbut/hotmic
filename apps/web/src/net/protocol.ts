@@ -76,6 +76,8 @@ export type Message =
 
 /** Matches the UI's maxlength — keeps untrusted peers from bloating the roster. */
 const MAX_NAME_LENGTH = 24;
+const MAX_PEER_ID_LENGTH = 128;
+const MAX_WELCOME_MEMBERS = 100;
 const MAX_TRANSFER_ID_LENGTH = 64;
 const MAX_FILE_NAME_LENGTH = 255;
 const MAX_FILE_PATH_LENGTH = 500;
@@ -112,18 +114,26 @@ function cleanId(raw: unknown, max = MAX_TRANSFER_ID_LENGTH): string | null {
   return value;
 }
 
-function toMember(raw: unknown): MemberInfo | null {
+function cleanPeerId(raw: unknown): string | null {
   if (
-    !isRecord(raw) ||
-    typeof raw.id !== "string" ||
-    typeof raw.muted !== "boolean"
+    typeof raw !== "string" ||
+    raw.length === 0 ||
+    raw.length > MAX_PEER_ID_LENGTH
   ) {
     return null;
   }
+  return raw;
+}
+
+function toMember(raw: unknown): MemberInfo | null {
+  if (!isRecord(raw) || typeof raw.muted !== "boolean") {
+    return null;
+  }
+  const id = cleanPeerId(raw.id);
   const name = cleanName(raw.name);
-  if (name === null) return null;
+  if (id === null || name === null) return null;
   const video = typeof raw.video === "boolean" ? raw.video : false;
-  return { id: raw.id, name, muted: raw.muted, video };
+  return { id, name, muted: raw.muted, video };
 }
 
 function toFileOfferItem(raw: unknown): FileOfferItem | null {
@@ -133,7 +143,7 @@ function toFileOfferItem(raw: unknown): FileOfferItem | null {
   const path = pathRaw.slice(0, MAX_FILE_PATH_LENGTH).replace(/\0/g, "");
   const size = raw.size;
   if (name === null) return null;
-  if (typeof size !== "number" || !Number.isFinite(size) || size < 0) {
+  if (typeof size !== "number" || !Number.isSafeInteger(size) || size < 0) {
     return null;
   }
   return { name, size, path: path || name };
@@ -155,6 +165,7 @@ export function parseMessage(raw: unknown): Message | null {
     case "welcome": {
       if (!Array.isArray(raw.members)) return null;
       const members = raw.members
+        .slice(0, MAX_WELCOME_MEMBERS)
         .map(toMember)
         .filter((m): m is MemberInfo => m !== null);
       return { type: "welcome", members };
@@ -163,23 +174,27 @@ export function parseMessage(raw: unknown): Message | null {
       const member = toMember(raw.member);
       return member === null ? null : { type: "joined", member };
     }
-    case "mute":
-      return typeof raw.id === "string" && typeof raw.muted === "boolean"
-        ? { type: "mute", id: raw.id, muted: raw.muted }
+    case "mute": {
+      const id = cleanPeerId(raw.id);
+      return id !== null && typeof raw.muted === "boolean"
+        ? { type: "mute", id, muted: raw.muted }
         : null;
-    case "video":
-      return typeof raw.id === "string" && typeof raw.on === "boolean"
-        ? { type: "video", id: raw.id, on: raw.on }
-        : null;
-    case "hello": {
-      const name = cleanName(raw.name);
-      if (typeof raw.id !== "string" || name === null) return null;
-      return { type: "hello", id: raw.id, name };
     }
-    case "kick":
-      return typeof raw.id === "string" && raw.id.length > 0
-        ? { type: "kick", id: raw.id }
+    case "video": {
+      const id = cleanPeerId(raw.id);
+      return id !== null && typeof raw.on === "boolean"
+        ? { type: "video", id, on: raw.on }
         : null;
+    }
+    case "hello": {
+      const id = cleanPeerId(raw.id);
+      const name = cleanName(raw.name);
+      return id === null || name === null ? null : { type: "hello", id, name };
+    }
+    case "kick": {
+      const id = cleanPeerId(raw.id);
+      return id === null ? null : { type: "kick", id };
+    }
     case "file-offer": {
       const transferId = cleanId(raw.transferId);
       const name = cleanText(raw.name, MAX_OFFER_NAME_LENGTH);
@@ -187,7 +202,7 @@ export function parseMessage(raw: unknown): Message | null {
       if (transferId === null || name === null) return null;
       if (
         typeof totalSize !== "number" ||
-        !Number.isFinite(totalSize) ||
+        !Number.isSafeInteger(totalSize) ||
         totalSize < 0
       ) {
         return null;
@@ -198,6 +213,8 @@ export function parseMessage(raw: unknown): Message | null {
         .map(toFileOfferItem)
         .filter((f): f is FileOfferItem => f !== null);
       if (files.length === 0) return null;
+      const sum = files.reduce((total, file) => total + file.size, 0);
+      if (sum !== totalSize) return null;
       return { type: "file-offer", transferId, name, totalSize, files };
     }
     case "file-accept": {
@@ -245,10 +262,6 @@ function isHotmicMetadata(meta: unknown): boolean {
     meta !== null &&
     (meta as { app?: unknown }).app === APP
   );
-}
-
-export function isHotmicConnection(conn: DataConnection): boolean {
-  return isHotmicMetadata(conn.metadata);
 }
 
 export function isControlConnection(conn: DataConnection): boolean {

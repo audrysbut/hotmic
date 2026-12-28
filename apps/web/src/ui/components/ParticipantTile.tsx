@@ -60,37 +60,24 @@ export function ParticipantTile({ p, onSelect }: Props) {
   };
 
   return (
-    // biome-ignore lint/a11y/noStaticElementInteractions: card is an intentional click target; nested buttons stop propagation
     <div
-      role={onSelect ? "button" : undefined}
-      tabIndex={onSelect ? 0 : undefined}
-      onClick={onSelect}
-      onKeyDown={(e) => {
-        if (!onSelect) return;
-        if (e.target !== e.currentTarget) return;
-        if (e.key === "Enter" || e.key === " ") {
-          e.preventDefault();
-          onSelect();
-        }
-      }}
       class={[
         "relative flex flex-col items-center gap-2 rounded-2xl border border-line bg-panel transition-opacity",
         hasVideo ? "h-full min-h-0 overflow-hidden p-0" : "p-4",
         online ? "" : "opacity-50",
-        onSelect ? "cursor-pointer active:scale-[0.99]" : "",
+        onSelect ? "cursor-pointer" : "",
       ].join(" ")}
     >
       {onSelect && (
         <button
           type="button"
           aria-label={`Actions for ${isSelf ? "yourself" : p.name}`}
-          onClick={(e) => {
-            e.stopPropagation();
-            onSelect();
-          }}
-          class="absolute right-2 top-2 z-20 grid h-8 w-8 place-items-center rounded-full border border-line bg-panel-2/90 text-slate-300 backdrop-blur active:scale-95"
+          onClick={onSelect}
+          class="absolute inset-0 z-10 rounded-2xl bg-transparent p-0 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent"
         >
-          <MoreIcon size={16} />
+          <span class="absolute right-2 top-2 grid h-8 w-8 place-items-center rounded-full border border-line bg-panel-2/90 text-slate-300 backdrop-blur">
+            <MoreIcon size={16} />
+          </span>
         </button>
       )}
 
@@ -120,10 +107,7 @@ export function ParticipantTile({ p, onSelect }: Props) {
               type="button"
               aria-label="Switch camera"
               disabled={flipping}
-              onClick={(e) => {
-                e.stopPropagation();
-                void onFlip();
-              }}
+              onClick={() => void onFlip()}
               class="absolute bottom-12 right-2 z-20 grid h-9 w-9 place-items-center rounded-full border border-white/20 bg-black/45 text-white backdrop-blur active:scale-95 disabled:opacity-50"
             >
               <FlipCameraIcon size={18} />

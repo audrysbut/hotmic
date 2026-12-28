@@ -262,23 +262,3 @@ export function DownloadIcon({ size = 24, class: cls }: IconProps) {
     </svg>
   );
 }
-
-export function SendFileIcon({ size = 24, class: cls }: IconProps) {
-  return (
-    <svg {...svgProps(size)} aria-hidden="true" class={cls}>
-      <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z" />
-      <path d="M14 2v4a2 2 0 0 0 2 2h4" />
-      <path d="m10 13 2-2 2 2" />
-      <path d="M12 11v6" />
-    </svg>
-  );
-}
-
-export function XIcon({ size = 24, class: cls }: IconProps) {
-  return (
-    <svg {...svgProps(size)} aria-hidden="true" class={cls}>
-      <path d="M18 6 6 18" />
-      <path d="m6 6 12 12" />
-    </svg>
-  );
-}

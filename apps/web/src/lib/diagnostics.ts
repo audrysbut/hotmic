@@ -1,5 +1,13 @@
 import type { Peer } from "peerjs";
-import { channelCode, phase, roster, signalingDown } from "../state/store";
+import {
+  cameraOn,
+  channelCode,
+  errorMsg,
+  phase,
+  roster,
+  signalingDown,
+  transfers,
+} from "../state/store";
 
 interface DiagnosticsState {
   phase: string;
@@ -7,6 +15,9 @@ interface DiagnosticsState {
   code: string;
   roster: Record<string, unknown>;
   joinAttempts: number;
+  errorMsg: string | null;
+  cameraOn: boolean;
+  transfers: Record<string, unknown>;
 }
 
 declare global {
@@ -41,6 +52,9 @@ export function installDiagnostics(
         code: channelCode.value,
         roster: roster.value,
         joinAttempts: getJoinAttempts(),
+        errorMsg: errorMsg.value,
+        cameraOn: cameraOn.value,
+        transfers: transfers.value,
       };
     },
   };

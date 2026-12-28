@@ -12,7 +12,9 @@ import {
   speakerOn,
   toast,
 } from "../state/store";
+import { uid } from "./id";
 import { logger } from "./logger";
+import { readLocal, writeLocal } from "./storage";
 
 /**
  * Native Android shell bridge — `window.HotMicAndroid`, injected by the app
@@ -81,13 +83,6 @@ export function speakerToggleAvailable(): boolean {
   return outputDevices.value.some((d) => isSpeakerLabel(d.label));
 }
 
-function uid(): string {
-  if (typeof crypto !== "undefined" && crypto.randomUUID) {
-    return crypto.randomUUID();
-  }
-  return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
-}
-
 function decodeBase64ToBytes(b64: string): Uint8Array {
   const bin = atob(b64);
   const out = new Uint8Array(bin.length);
@@ -108,7 +103,9 @@ export async function pickFolderNative(): Promise<NativeFolderPickResult> {
       started = !!bridge.pickFolder?.(requestId);
     } catch (err) {
       pendingFolderPicks.delete(requestId);
-      reject(err instanceof Error ? err : new Error("Could not open folder picker."));
+      reject(
+        err instanceof Error ? err : new Error("Could not open folder picker."),
+      );
       return;
     }
     if (!started) {
@@ -181,7 +178,11 @@ export function initBridgeReporting(): void {
       toggleMute(): void;
       hangUp(): void;
       onScannedCode(raw: string): void;
-      onFolderPicked(requestId: string, rootName: string, filesJson: string): void;
+      onFolderPicked(
+        requestId: string,
+        rootName: string,
+        filesJson: string,
+      ): void;
       onFolderPickCancelled(requestId: string): void;
       onFolderPickError(requestId: string, message: string): void;
     };
@@ -213,7 +214,9 @@ export function initBridgeReporting(): void {
         const files = normalizePickedFiles(parsed);
         pending.resolve({ requestId, rootName: rootName || "folder", files });
       } catch (err) {
-        pending.reject(err instanceof Error ? err : new Error("Invalid folder pick result."));
+        pending.reject(
+          err instanceof Error ? err : new Error("Invalid folder pick result."),
+        );
       }
     },
     onFolderPickCancelled(requestId: string) {
@@ -281,12 +284,8 @@ export function initBridgeReporting(): void {
     if (androidBridge() || outputSupported) return;
     if (!globalThis.matchMedia?.("(pointer: coarse)").matches) return;
     const key = "hotmic.speakerHint";
-    try {
-      if (localStorage.getItem(key)) return;
-      localStorage.setItem(key, "1");
-    } catch {
-      /* private mode — hint every time is still fine */
-    }
+    if (readLocal(key)) return;
+    writeLocal(key, "1");
     toast(
       "No speaker button in mobile browsers — try your system media panel, or the HotMic app.",
     );

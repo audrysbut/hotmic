@@ -5,17 +5,45 @@ import {
   type PeerOptions,
 } from "peerjs";
 import { logger } from "../lib/logger";
+import { parseIceServers } from "./iceServers";
 
 function baseOptions(): PeerOptions {
   const ice: string | undefined = import.meta.env.VITE_ICE_URLS;
+  const envHost = import.meta.env.VITE_PEERJS_HOST;
+  let host: string | undefined;
+  if (envHost === "same-origin") {
+    host = location.hostname;
+  } else if (envHost && envHost.length > 0) {
+    host = envHost;
+  } else {
+    // Default: use PeerJS public broker
+    host = undefined;
+  }
+  const port: string | undefined = import.meta.env.VITE_PEERJS_PORT;
+  const path: string | undefined = import.meta.env.VITE_PEERJS_PATH;
+  const secure: string | undefined =
+    envHost === "same-origin"
+      ? location.protocol === "https:"
+        ? "true"
+        : "false"
+      : import.meta.env.VITE_PEERJS_SECURE;
+
   const options: PeerOptions = { debug: 1 };
+  if (host) {
+    options.host = host;
+    const defaultPort =
+      envHost === "same-origin" && location.port
+        ? Number(location.port)
+        : location.protocol === "https:"
+          ? 443
+          : 80;
+    options.port = port ? Number(port) : defaultPort;
+    options.path = path || "/peerjs";
+    options.secure = secure !== "false";
+  }
   if (ice) {
     options.config = {
-      iceServers: ice
-        .split(",")
-        .map((u) => u.trim())
-        .filter(Boolean)
-        .map((urls) => ({ urls })),
+      iceServers: parseIceServers(ice),
     };
   }
   return options;

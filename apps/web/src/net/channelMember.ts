@@ -12,7 +12,7 @@ import {
 import {
   handleFileControlMessage,
   handleIncomingFileConnection,
-} from "../transfer/transferManager";
+} from "../transfer";
 import {
   bindConnection,
   closeQuietly,

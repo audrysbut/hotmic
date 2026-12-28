@@ -3,12 +3,12 @@ import { logger } from "../lib/logger";
 import { APP, PROTO_VERSION } from "../net/protocol";
 import {
   cameraOn,
-  localVideoStream,
   roster,
   selfId,
   setParticipantVideo,
   setRemoteVideoStream,
 } from "../state/store";
+import { localVideo, stopLocalVideoTracks, videoTrack } from "./videoShared";
 
 /**
  * Camera video sharing over separate one-way PeerJS media calls.
@@ -32,14 +32,6 @@ let disposed = true;
 export function initVideoCallManager(p: Peer): void {
   peer = p;
   disposed = false;
-}
-
-function localVideo(): MediaStream | null {
-  return localVideoStream.value;
-}
-
-function videoTrack(stream: MediaStream | null): MediaStreamTrack | null {
-  return stream?.getVideoTracks()[0] ?? null;
 }
 
 /** Ensure outbound video calls exist for all known peers when we're sharing. */
@@ -188,14 +180,6 @@ export function closeAllInbound(): void {
     }
     setRemoteVideoStream(id, null);
   }
-}
-
-function stopLocalVideoTracks(): void {
-  const stream = localVideo();
-  if (stream) {
-    for (const t of stream.getTracks()) t.stop();
-  }
-  localVideoStream.value = null;
 }
 
 export async function replaceOutgoingVideoTrack(

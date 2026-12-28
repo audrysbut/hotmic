@@ -11,14 +11,19 @@ import android.os.Build
 import android.os.Bundle
 import android.provider.DocumentsContract
 import android.util.Base64
+import android.util.Log
 import android.view.ViewGroup
 import android.view.WindowInsets
+import android.webkit.ConsoleMessage
 import android.webkit.JavascriptInterface
 import android.widget.FrameLayout
 import android.webkit.PermissionRequest
 import android.webkit.SslErrorHandler
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
+import android.webkit.WebResourceError
+import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import org.json.JSONArray
@@ -30,8 +35,8 @@ import org.json.JSONObject
  * The web bundle stays the single source of truth for the call — the exact
  * same code runs in desktop/mobile browsers — so Android↔Web and
  * Android↔Android interop with existing channels comes for free. Native
- * duties: mic/camera permission for the WebView, the JS bridge (speaker mode
- * now, call state for the background service later), and window handling.
+ * duties: mic/camera permission for the WebView, the JS bridge (speaker mode,
+ * call state for the foreground service, folder picking), and window handling.
  */
 class MainActivity : Activity() {
 
@@ -56,6 +61,10 @@ class MainActivity : Activity() {
         // it for targetSdk 35 anyway) so system-bar insets always reach us.
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             window.setDecorFitsSystemWindows(false)
+        }
+
+        if (BuildConfig.DEBUG) {
+            WebView.setWebContentsDebuggingEnabled(true)
         }
 
         webView = WebView(this)
@@ -152,18 +161,74 @@ class MainActivity : Activity() {
                     false
                 }
             }
+
+            override fun onConsoleMessage(consoleMessage: ConsoleMessage): Boolean {
+                if (BuildConfig.DEBUG) {
+                    Log.d(
+                        LOG_TAG,
+                        "[JS:${consoleMessage.messageLevel()}] ${consoleMessage.message()} " +
+                            "(${consoleMessage.sourceId()}:${consoleMessage.lineNumber()})",
+                    )
+                }
+                return super.onConsoleMessage(consoleMessage)
+            }
         }
 
         // The debug build talks to the LAN dev server over HTTPS with a
         // self-signed certificate (bun run dev:lan). Trust it in debug ONLY —
         // release loads the real site and must never bypass cert errors.
         webView.webViewClient = object : WebViewClient() {
+            override fun onPageStarted(
+                view: WebView,
+                url: String?,
+                favicon: android.graphics.Bitmap?,
+            ) {
+                if (BuildConfig.DEBUG) Log.d(LOG_TAG, "onPageStarted: $url")
+            }
+
+            override fun onPageFinished(view: WebView, url: String?) {
+                if (BuildConfig.DEBUG) Log.d(LOG_TAG, "onPageFinished: $url")
+            }
+
+            override fun onReceivedError(
+                view: WebView,
+                request: WebResourceRequest,
+                error: WebResourceError,
+            ) {
+                if (BuildConfig.DEBUG) {
+                    Log.e(
+                        LOG_TAG,
+                        "onReceivedError(main=${request.isForMainFrame}): " +
+                            "${error.errorCode} ${error.description} url=${request.url}",
+                    )
+                }
+            }
+
+            override fun onReceivedHttpError(
+                view: WebView,
+                request: WebResourceRequest,
+                errorResponse: WebResourceResponse,
+            ) {
+                if (BuildConfig.DEBUG) {
+                    Log.w(
+                        LOG_TAG,
+                        "onReceivedHttpError(main=${request.isForMainFrame}): " +
+                            "${errorResponse.statusCode} url=${request.url}",
+                    )
+                }
+            }
+
             override fun onReceivedSslError(
                 view: WebView,
                 handler: SslErrorHandler,
                 error: SslError,
             ) {
-                if (BuildConfig.DEBUG) handler.proceed() else handler.cancel()
+                if (BuildConfig.DEBUG) {
+                    Log.w(LOG_TAG, "onReceivedSslError(proceeding in debug): ${error.primaryError} url=${error.url}")
+                    handler.proceed()
+                } else {
+                    handler.cancel()
+                }
             }
         }
 
@@ -179,7 +244,29 @@ class MainActivity : Activity() {
         }
 
         CallService.attachActivity(this)
-        webView.loadUrl(BuildConfig.WEB_URL)
+        val initialUrl = resolveWebUrl(intent)
+        if (BuildConfig.DEBUG) Log.i(LOG_TAG, "loading initial URL: $initialUrl")
+        webView.loadUrl(initialUrl)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        if (BuildConfig.DEBUG) {
+            val overrideUrl = intent.getStringExtra(EXTRA_WEB_URL)?.takeIf { it.isNotBlank() }
+            if (overrideUrl != null) {
+                Log.i(LOG_TAG, "onNewIntent reloading web_url: $overrideUrl")
+                webView.loadUrl(overrideUrl)
+            }
+        }
+    }
+
+    private fun resolveWebUrl(intent: Intent?): String {
+        if (BuildConfig.DEBUG) {
+            val overrideUrl = intent?.getStringExtra(EXTRA_WEB_URL)?.takeIf { it.isNotBlank() }
+            if (overrideUrl != null) return overrideUrl
+        }
+        return BuildConfig.WEB_URL
     }
 
     override fun onDestroy() {
@@ -536,6 +623,8 @@ class MainActivity : Activity() {
     }
 
     companion object {
+        private const val LOG_TAG = "HotMicWebView"
+        private const val EXTRA_WEB_URL = "web_url"
         private const val BRIDGE_NAME = "HotMicAndroid"
         private const val REQ_MEDIA = 1000
         private const val REQ_NOTIFICATIONS = 1001

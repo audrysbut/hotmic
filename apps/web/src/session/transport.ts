@@ -42,13 +42,6 @@ import {
   WATCHDOG_MS,
 } from "./state";
 
-// scheduleJoinRetry needs to re-run beginJoin with the same kick handler.
-let onKickedLeave: () => void = () => {};
-
-export function setOnKickedLeave(handler: () => void): void {
-  onKickedLeave = handler;
-}
-
 function tryReconnect(peer: Peer): void {
   if (!peer.disconnected || peer.destroyed) return;
   try {
@@ -224,7 +217,7 @@ function scheduleJoinRetry(cause: string): void {
   runtime.retryTimer = window.setTimeout(() => {
     runtime.retryTimer = 0;
     if (phase.value !== "connecting") return;
-    void beginJoin(stream, pending.code, pending.name, onKickedLeave);
+    void beginJoin(stream, pending.code, pending.name);
   }, RETRY_DELAY_MS);
 }
 
@@ -250,7 +243,6 @@ export async function beginJoin(
   stream: MediaStream,
   code: string,
   name: string,
-  onKicked: () => void,
 ): Promise<void> {
   phase.value = "connecting";
   let peer: Peer;
@@ -286,7 +278,7 @@ export async function beginJoin(
     if (phase.value === "connecting") phase.value = "connected";
   };
 
-  context.onKicked = onKicked;
+  context.onKicked = runtime.onKicked ?? undefined;
 
   connectToHost(context, code, name);
   startJoinTimer();

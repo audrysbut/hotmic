@@ -175,7 +175,7 @@ export function HomeScreen() {
           )}
 
           {/* Enables implicit submission from either input (Enter). */}
-          <button type="submit" class="hidden" tabindex={-1} />
+          <button type="submit" class="hidden" tabIndex={-1} />
         </form>
 
         {invited && (

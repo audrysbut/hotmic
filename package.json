@@ -14,7 +14,7 @@
     "preview": "bun run --filter @hotmic/web preview",
     "build": "bun run --filter @hotmic/web build",
     "typecheck": "bun run --filter @hotmic/web typecheck",
-    "test": "bun test",
+    "test": "bun test apps/web/src",
     "lint": "biome check .",
     "icons": "bun run --filter @hotmic/web icons",
     "qr": "bun run --filter @hotmic/web qr",

@@ -2,6 +2,14 @@
 .playwright-mcp/
 *.screen.png
 
+# E2E test results (local only, not committed)
+e2e/.cache/
+e2e/allure-results/
+e2e/allure-report/
+e2e/test-results/
+e2e/node_modules/
+e2e/.wdio*
+
 # Dependencies
 node_modules/
 

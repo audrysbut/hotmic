@@ -6,7 +6,7 @@ import { addParticipant, roster } from "../state/store";
 import {
   handleFileControlMessage,
   handleIncomingFileConnection,
-} from "../transfer/transferManager";
+} from "../transfer";
 import {
   bindConnection,
   broadcast,
